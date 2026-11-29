@@ -1,4 +1,4 @@
-import { useThresholds } from "../features/status/useThresholds";
+import { savedCongestionThresholds } from "../features/status/sensitivity";
 import { mealOptions } from "../features/mealOptions";
 import { hallId, type MealData } from "./HallMenus";
 import { Link, useNavigate } from "react-router-dom";
@@ -32,11 +32,10 @@ function CurrentMeal({data, id}: {data: MealData; id: string}) {
 }
 
 export function DiningMap({places, failed, meals}: {meals: MealData; places: Category[]; failed: boolean}) {
-  const { forHall } = useThresholds();
   const navigate = useNavigate();
   const [selected, select] = useState("1");
   const place = places.find(item => item.id === selected);
-  const level = congestionSummary(place?.items ?? [], forHall(selected));
+  const level = congestionSummary(place?.items ?? [], savedCongestionThresholds());
   return <section className="dining-map" aria-label="충남대 학생회관 지도">
     <div className="dining-map-sheet">
       <img src="/images/cnu-dining-campus.png" width="496" height="434" alt="충남대학교 대덕캠퍼스 도로와 건물 배치"/>

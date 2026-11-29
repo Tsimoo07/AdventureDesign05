@@ -40,7 +40,7 @@ import {
   zoneKey,
   isStringArray,
 } from "../features/status/favorites";
-import { useThresholds } from "../features/status/useThresholds";
+import { savedCongestionThresholds } from "../features/status/sensitivity";
 import { applyThresholds, zoneLevel, zoneLabels } from "../features/status/zones";
 
 export function BusPage() {
@@ -124,11 +124,10 @@ export function FoodPage() {
   const [searchParams] = useSearchParams();
   const [onlySaved, setOnlySaved] = useState(searchParams.get("saved") === "1");
 
-  const { forHall } = useThresholds();
 
   const places = data?.map((place) => ({
     ...place,
-    items: applyThresholds(place.items, forHall(place.id)),
+    items: applyThresholds(place.items, savedCongestionThresholds()),
   }));
 
   const savedIds = new Set(favorites.map(key => key.split(":")[0]));

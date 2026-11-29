@@ -35,3 +35,8 @@ export function displayLevel(value: number, reported?: StatusLevel, sensitivity 
   const { moderate, busy } = thresholds(sensitivity);
   return value >= busy ? "danger" : value >= moderate ? "warning" : "normal";
 }
+
+export function savedCongestionThresholds() {
+  const { moderate, busy } = thresholds(readSensitivity());
+  return { warning: moderate, danger: busy };
+}

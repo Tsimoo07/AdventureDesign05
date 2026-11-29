@@ -1,4 +1,4 @@
-import { useThresholds } from "../features/status/useThresholds";
+import { savedCongestionThresholds } from "../features/status/sensitivity";
 import { ZONE_FAVORITES_KEY, zoneKey } from "../features/status/favorites";
 import { HallBadge } from "../components/HallBadge";
 import { congestionSummary } from "../features/status/zones";
@@ -18,7 +18,6 @@ import { useSaved } from "../useSaved";
 import { formatTime, koreaTime, isLesson, type Lesson } from "../features/timetable/model";
 
 export default function DashboardPage() {
-  const { forHall } = useThresholds();
   const { data, loading, error, refetch } = useFetch(fetchCategories);
   const [lessons] = useSaved<Lesson[]>(
     "chacha-lessons",
@@ -119,7 +118,7 @@ export default function DashboardPage() {
               <strong>{place.label}</strong>
               <small>{observationNote(place, !!error) || "구역별 혼잡도 보기"}</small>
             </span>
-            <HallBadge level={congestionSummary(place.items, forHall(place.id))} />
+            <HallBadge level={congestionSummary(place.items, savedCongestionThresholds())} />
             {place.items.some(item => favorites.includes(zoneKey(place.id, item.id))) ? (
               <IconStar size={18} className="saved-star" />
             ) : (

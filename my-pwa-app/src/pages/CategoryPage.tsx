@@ -9,7 +9,6 @@ import { isEvaluation } from "../evaluation";
 import { useFetch } from "../features/status/useFetch";
 import { FloorPlan } from "../components/FloorPlan";
 import { HallBadge } from "../components/HallBadge";
-import { ThresholdControl } from "../components/ThresholdControl";
 import {
   applyThresholds,
   congestionSummary,
@@ -25,7 +24,7 @@ import {
   zoneKey,
   isStringArray,
 } from "../features/status/favorites";
-import { useThresholds } from "../features/status/useThresholds";
+import { savedCongestionThresholds } from "../features/status/sensitivity";
 
 export default function CategoryPage() {
   const navigate = useNavigate();
@@ -45,8 +44,7 @@ export default function CategoryPage() {
   );
   const { data: liveData, loading: liveLoading, error: liveError, refetch: refetchLive } = useFetch(liveFetcher);
   const live = showLive && !liveError ? liveData : null;
-  const { forHall, setForHall } = useThresholds();
-const thresholds = forHall(id);
+const thresholds = savedCongestionThresholds();
 const baseItems = showLive
   ? applyHall2Observation(data?.items ?? [], live)
   : data?.items ?? [];
@@ -133,11 +131,6 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
           <div className="congestion-panel">
             <div className="welcome-preview-heading">
               <strong className="hall-title">{data.label}<HallBadge level={summary} /></strong>
-              <ThresholdControl
-                thresholds={thresholds}
-                onChange={(next) => setForHall(id, next)}
-                note={showLive ? "ESP32 측정 구역은 기준 설정이 적용되지 않아요." : undefined}
-              />
             </div>
             {showLive && (
               <p className="zone-note" role="status">
