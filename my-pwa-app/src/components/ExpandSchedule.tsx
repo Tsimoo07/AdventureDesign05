@@ -65,12 +65,12 @@ export function ExpandSchedule({ lessons }: { lessons: Lesson[] }) {
       >
         {lessons.length ? (
           lessons.map((l) => (
-            <Link className="expand-lesson" key={l.id} to="/timetable">
+            <div className="expand-lesson" key={l.id}>
               <time>
                 {formatTime(l.start)}–{formatTime(l.end)}
               </time>
               <strong>{l.title}</strong>
-            </Link>
+            </div>
           ))
         ) : (
           <p>시간표에 수업을 추가하거나 에브리타임 링크를 가져오세요.</p>

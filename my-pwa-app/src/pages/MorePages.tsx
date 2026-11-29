@@ -1,3 +1,8 @@
+import { HallMenus, useHallMenus } from "../components/HallMenus";
+import { FoodTabs } from "../components/FoodTabs";
+import { sensitivityKey, sensitivityLabel, validSensitivity } from "../features/status/sensitivity";
+import { observationNote } from "../features/status/observation";
+import { CongestionSlider } from "../components/CongestionSlider";
 import { isEvaluation } from "../evaluation";
 import { evaluationTimetable } from "../features/timetable/demo";
 import { StackPanel } from "../components/StackPanel";
@@ -12,25 +17,23 @@ import {
   type Lesson,
 } from "../features/timetable/model";
 import { parseTimetable } from "../features/timetable/import";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   IconLink,
   IconHome,
   IconBackpack,
   IconChevronRight,
-  IconSettings,
   IconPlus,
   IconX,
   IconDownload,
   IconStar,
-  IconToolsKitchen2,
 } from "@tabler/icons-react";
 import { CampusMap } from "../components/CampusMap";
 import { CommutePlanner } from "../components/CommutePlanner";
-import { HallBadge } from "../components/HallBadge";
+import { DiningMap } from "../components/DiningMap";
 import { useSaved } from "../useSaved";
-import { fetchCategories, isDemo } from "../features/status/api";
+import { fetchCategories } from "../features/status/api";
 import { useFetch } from "../features/status/useFetch";
 import {
   ZONE_FAVORITES_KEY,
@@ -38,7 +41,7 @@ import {
   isStringArray,
 } from "../features/status/favorites";
 import { useThresholds } from "../features/status/useThresholds";
-import { applyThresholds, congestionSummary, zoneLevel, zoneLabels } from "../features/status/zones";
+import { applyThresholds, zoneLevel, zoneLabels } from "../features/status/zones";
 
 export function BusPage() {
   const [direction, setDirection] = useState<"home" | "school" | null>(null);
@@ -111,6 +114,7 @@ export function BusPage() {
 }
 
 export function FoodPage() {
+  const meals = useHallMenus();
   const { data, error, loading, refetch } = useFetch(fetchCategories);
   const [favorites] = useSaved<string[]>(
     ZONE_FAVORITES_KEY,
@@ -127,6 +131,7 @@ export function FoodPage() {
     items: applyThresholds(place.items, forHall(place.id)),
   }));
 
+  const savedIds = new Set(favorites.map(key => key.split(":")[0]));
   // 즐겨찾기한 구역을 "어느 장소의 어떤 구역인지"와 함께 모음
   const favoriteZones =
     places?.flatMap((place) =>
@@ -139,23 +144,10 @@ export function FoodPage() {
     <section>
       <div className="page-heading">
         <h1>오늘, 어디서 먹을까요?</h1>
-        <p>식사 공간을 확인하고 나에게 맞게 선택하세요</p>
       </div>
-      <div className="segmented">
-        <button
-          className={!onlySaved ? "active" : ""}
-          onClick={() => setOnlySaved(false)}
-        >
-          전체 식당
-        </button>
-        <button
-          className={onlySaved ? "active" : ""}
-          onClick={() => setOnlySaved(true)}
-        >
-          <IconStar size={16} /> 즐겨찾기
-        </button>
-      </div>
-      {loading && <p role="status">불러오는 중...</p>}
+      <FoodTabs saved={onlySaved} onSelect={setOnlySaved} />
+      <div role="tabpanel" id="food-results" aria-labelledby={onlySaved ? "food-saved" : "food-all"}>
+      {loading && !data && <p role="status">불러오는 중...</p>}
       {error && (
         <p role="alert">
           정보를 불러오지 못했어요. <button onClick={refetch}>다시 시도</button>
@@ -175,35 +167,24 @@ export function FoodPage() {
                   <span>
                     <strong>{item.label}</strong>
                     <small>
-                      {place.label} · {zoneLabels[level]}
+                      {place.label} · {zoneLabels[level]} {observationNote(place, !!error)}
                     </small>
                   </span>
                   <IconChevronRight size={20} />
                 </Link>
               );
             })
-          : places?.map((place) => (
-              <Link
-                to={`/category/${place.id}`}
-                className="place-card"
-                key={place.id}
-              >
-                <IconToolsKitchen2 />
-                <span>
-                  <strong className="hall-title">{place.label}<HallBadge level={congestionSummary(place.items, forHall(place.id))} /></strong>
-                  <small>전체 혼잡도{isDemo && " · 예시 데이터"}</small>
-                </span>
-                <IconChevronRight size={20} />
-              </Link>
-            ))}
+          : <DiningMap meals={meals} places={places ?? []} failed={!!error} />}
       </div>
-      {data && onlySaved && favoriteZones.length === 0 && (
+      {onlySaved && savedIds.size === 0 && (
         <p className="empty">
           즐겨찾는 구역이 비어 있어요.
           <br />
           혼잡도 화면에서 구역을 선택한 뒤 별을 눌러 추가하세요.
         </p>
       )}
+      {(!onlySaved || savedIds.size > 0) && <HallMenus data={meals} savedIds={onlySaved ? savedIds : undefined} />}
+      </div>
     </section>
   );
 }
@@ -620,6 +601,68 @@ type InstallPrompt = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
 };
+
+type Profile = { name: string; department: string };
+
+function formatDepartment(text: string) {
+  return text.replace(/^(\d+)(?:\s*·\s*|\s+|(?=\p{Script=Hangul}))/u, "$1 · ");
+}
+
+function savedDepartment(text: string) {
+  return formatDepartment(text.trim()).trim().replace(/^(\d+) ·$/, "$1");
+}
+
+function ProfileFields({ profile, save, error }: {
+  profile: Profile;
+  save: (next: Profile) => boolean;
+  error: string;
+}) {
+  const [name, setName] = useState(profile.name);
+  const [department, setDepartment] = useState(() => savedDepartment(profile.department));
+  const departmentInput = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current !== null) departmentInput.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [department]);
+  function editDepartment(input: HTMLInputElement, deleting = false) {
+    const raw = input.value;
+    let next = raw;
+    if (!composing.current) {
+      if (deleting && /^\d+ · $/.test(department) && /^\d+[ ·]*$/.test(raw)) next = raw.trim().replace(/ *·$/, "");
+      else if (!deleting) next = formatDepartment(raw);
+    }
+    if (raw !== next) caret.current = Math.max(0, (input.selectionStart ?? raw.length) + next.length - raw.length);
+    setDepartment(next);
+    setSaved(false);
+  }
+  const [saved, setSaved] = useState(false);
+  const dirty = name.trim() !== profile.name || savedDepartment(department) !== profile.department;
+  return (
+    <form className="profile-fields" onSubmit={event => {
+      event.preventDefault();
+      const next = { name: name.trim(), department: savedDepartment(department) };
+      if (next.name && save(next)) {
+        setName(next.name);
+        setDepartment(next.department);
+        setSaved(true);
+      }
+    }}>
+      <label>이름<input id="settings-profile-name" required maxLength={30} value={name}
+        onChange={event => { setName(event.target.value); setSaved(false); }} /></label>
+      <label>학번 · 학과<input ref={departmentInput} maxLength={60} value={department} placeholder="선택 입력"
+        onCompositionStart={() => { composing.current = true; }}
+        onCompositionEnd={event => { composing.current = false; editDepartment(event.currentTarget); }}
+        onChange={event => editDepartment(event.currentTarget, (event.nativeEvent as InputEvent).inputType?.startsWith("delete"))} /></label>
+      <div className="profile-actions">
+        <span role="status">{saved && "저장했어요"}</span>
+        <button disabled={!dirty || !name.trim()}>저장</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
 export function MenuPage({
   theme,
   onThemeChange,
@@ -630,6 +673,8 @@ export function MenuPage({
   themeError: string;
 }) {
   const [params] = useSearchParams();
+  const [stored, saveSensitivity, sensitivityError] = useSaved(sensitivityKey, 50, validSensitivity);
+  const sensitivity = stored;
   const [profile, save, saveError] = useSaved(
     "chacha-profile",
     { name: isEvaluation ? "체험 참여자" : "사용자", department: isEvaluation ? "밥길 형성평가" : "" },
@@ -639,7 +684,6 @@ export function MenuPage({
       typeof (v as { name: unknown }).name === "string" &&
       typeof (v as { department: unknown }).department === "string",
   );
-  const [editing, setEditing] = useState(false);
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installHelp, setInstallHelp] = useState(false);
   useEffect(() => {
@@ -658,51 +702,8 @@ export function MenuPage({
           <h1>{profile.name}</h1>
           <p>{profile.department}</p>
         </div>
-        <button
-          className="round"
-          aria-label="프로필 설정"
-          onClick={() => setEditing(!editing)}
-        >
-          <IconSettings size={24} />
-        </button>
+
       </div>
-      {editing && (
-        <form
-          className="profile-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = new FormData(e.currentTarget);
-            if (
-              save({
-                name: String(form.get("name")).trim(),
-                department: String(form.get("department")).trim(),
-              })
-            )
-              setEditing(false);
-          }}
-        >
-          <label>
-            이름
-            <input
-              name="name"
-              required
-              maxLength={30}
-              defaultValue={profile.name}
-            />
-          </label>
-          <label>
-            학번 · 학과
-            <input
-              name="department"
-              required
-              maxLength={60}
-              defaultValue={profile.department}
-            />
-          </label>
-          <button className="primary">저장</button>
-        </form>
-      )}
-      {saveError && <p role="alert">{saveError}</p>}
       <StackPanel
         root="settings"
         initialPage={params.get("settings")==="home" ? "home" : undefined}
@@ -718,6 +719,7 @@ export function MenuPage({
                     detail: profile.name,
                     to: "profile",
                   },
+                  { id: "sensitivity", label: "혼잡도 기준", detail: "(" + sensitivityLabel(sensitivity) + ")", to: "sensitivity" },
                   { id: "home", label: "집 주소", to: "home" },
                   {
                     id: "appearance",
@@ -729,6 +731,10 @@ export function MenuPage({
               },
             ],
           },
+          sensitivity: {
+            title: "혼잡도 기준",
+            sections: [{ rows: [{ id: "slider", label: "", trailing: <CongestionSlider saved={sensitivity} save={saveSensitivity} error={sensitivityError} /> }] }],
+          },
           home: {
             title: "집 주소",
             sections: [{ rows: [{ id: "home-address", label: "", trailing: <HomeAddressSettings /> }] }],
@@ -737,19 +743,10 @@ export function MenuPage({
             title: "프로필",
             sections: [
               {
-                rows: [
-                  { id: "name", label: "이름", detail: profile.name },
-                  {
-                    id: "department",
-                    label: "학번 · 학과",
-                    detail: profile.department,
-                  },
-                  {
-                    id: "edit",
-                    label: "프로필 수정",
-                    onSelect: () => setEditing(true),
-                  },
-                ],
+                rows: [{
+                  id: "profile-fields", label: "",
+                  trailing: <ProfileFields profile={profile} save={save} error={saveError} />,
+                }],
                 footer: "프로필은 이 기기에 저장됩니다.",
               },
             ],

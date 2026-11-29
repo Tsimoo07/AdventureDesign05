@@ -3,7 +3,7 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  margin-top: 52px;
+  width: 100%;
   border-radius: 16px;
   background: var(--field);
   isolation: isolate;
@@ -38,7 +38,7 @@
 .morph-tip {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 12px);
+  top: calc(100% + 8px);
   height: 34px;
   border-radius: 10px;
   background: var(--ink);
@@ -46,7 +46,7 @@
   opacity: 0;
   overflow: hidden;
   pointer-events: none;
-  transform-origin: 50% 140%;
+  transform-origin: 50% 0;
 }
 .morph-label {
   position: absolute;
@@ -64,7 +64,7 @@
 .morph-tail {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 9px);
+  top: calc(100% + 4px);
   width: 12px;
   height: 12px;
   border-radius: 3px;
@@ -72,3 +72,5 @@
   pointer-events: none;
   opacity: 0;
 }
+
+.stack-rows:has(.morph-theme) { overflow: visible; position: relative; z-index: 1; }

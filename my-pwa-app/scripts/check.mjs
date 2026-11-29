@@ -67,6 +67,11 @@ assert.equal(
   "normal",
 );
 assert.equal(zoneLevel(undefined), "unknown");
+const { displayLevel } = await import("../src/features/status/sensitivity.ts");
+assert.equal(displayLevel(39, undefined, 50), "normal");
+assert.equal(displayLevel(39, undefined, 100), "warning");
+assert.equal(displayLevel(82, undefined, 0), "warning");
+assert.equal(displayLevel(45, "warning", 51), "warning");
 assert.equal(zoneLabels.warning, "보통");
 assert.equal(new Set(floorZones.map((z) => z.id)).size, 10);
 assert.equal(

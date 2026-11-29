@@ -1,3 +1,4 @@
+import { isDemo } from "./api"
 import { useCallback, useEffect, useState } from 'react'
 
 export function useFetch<T>(fetcher: (signal: AbortSignal) => Promise<T>) {
@@ -28,6 +29,19 @@ export function useFetch<T>(fetcher: (signal: AbortSignal) => Promise<T>) {
 
     return () => controller.abort()
   }, [fetcher, tick])
+
+  useEffect(() => {
+    if (isDemo || !import.meta.env.VITE_API_URL) return
+    const refreshVisible = () => { if (!document.hidden) refetch() }
+    const timer = window.setInterval(refreshVisible, 15000)
+    window.addEventListener("online", refreshVisible)
+    document.addEventListener("visibilitychange", refreshVisible)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("online", refreshVisible)
+      document.removeEventListener("visibilitychange", refreshVisible)
+    }
+  }, [refetch])
 
   return { data, loading, error, refetch }
 }

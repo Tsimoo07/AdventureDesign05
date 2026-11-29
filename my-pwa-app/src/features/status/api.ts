@@ -29,13 +29,14 @@ export async function fetchHall2Observation(signal: AbortSignal): Promise<Hall2O
   return { windowStart, dining, serving, averageCount: observation.averageCount, level: observation.level };
 }
 
-async function request(path: string, signal?: AbortSignal): Promise<unknown> {
+async function request(path: string, signal?: AbortSignal, missing?: Category): Promise<unknown> {
   const res = await fetch(`${BASE_URL}${path}`, {
     signal: AbortSignal.any([
       signal ?? new AbortController().signal,
       AbortSignal.timeout(10000),
     ]),
   });
+  if (res.status === 404 && missing) return missing;
   if (!res.ok) throw new Error(`요청 실패: ${res.status}`);
   return res.json();
 }
@@ -55,6 +56,8 @@ export async function fetchCategory(
   id: string,
   signal: AbortSignal,
 ): Promise<Category> {
+  const unmeasured = id === "3" || id === "4" ? { id, label: `제 ${id} 학생회관`, items: [] } : undefined;
+  if (unmeasured && (isDemo || !BASE_URL)) return unmeasured;
   if (!isDemo && !BASE_URL) {
     const place = demoCategories.find((category) => category.id === id);
     if (!place) throw new Error("존재하지 않는 장소입니다.");
@@ -62,7 +65,7 @@ export async function fetchCategory(
   }
   const data = isDemo
     ? demoCategories.find((category) => category.id === id)
-    : await request(`/categories/${encodeURIComponent(id)}`, signal);
+    : await request(`/categories/${encodeURIComponent(id)}`, signal, unmeasured);
   if (!isCategory(data))
     throw new Error("존재하지 않거나 잘못된 장소 데이터입니다.");
   return data;

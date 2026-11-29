@@ -1,19 +1,24 @@
+import { useThresholds } from "../features/status/useThresholds";
 import { ZONE_FAVORITES_KEY, zoneKey } from "../features/status/favorites";
-import { ExpandSchedule } from "../components/ExpandSchedule";
+import { HallBadge } from "../components/HallBadge";
+import { congestionSummary } from "../features/status/zones";
+import { observationNote } from "../features/status/observation";
+import { useEffect, useState } from "react";
+import { useHallMenus } from "../components/HallMenus";
+import { mealOptions } from "../features/mealOptions";
 import { Link } from "react-router-dom";
 import {
-  IconArrowUpRight,
   IconChevronRight,
-  IconMapPin,
+  IconMapPin, IconSoup, IconCalendarEvent, IconClock,
   IconStar,
-  IconToolsKitchen2,
 } from "@tabler/icons-react";
 import { fetchCategories, isDemo } from "../features/status/api";
 import { useFetch } from "../features/status/useFetch";
 import { useSaved } from "../useSaved";
-import { isLesson, type Lesson } from "../features/timetable/model";
+import { formatTime, koreaTime, isLesson, type Lesson } from "../features/timetable/model";
 
 export default function DashboardPage() {
+  const { forHall } = useThresholds();
   const { data, loading, error, refetch } = useFetch(fetchCategories);
   const [lessons] = useSaved<Lesson[]>(
     "chacha-lessons",
@@ -26,12 +31,19 @@ export default function DashboardPage() {
     (value) =>
       Array.isArray(value) && value.every((item) => typeof item === "string"),
   );
-  const now = new Date();
+  const meals = useHallMenus();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 15000);
+    document.addEventListener("visibilitychange", update);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
+  }, []);
   const weekday = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Seoul",
     weekday: "short",
   }).format(now);
-  const day = ["Mon", "Tue", "Wed", "Thu", "Fri"].indexOf(weekday);
+  const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(weekday);
   const todayLessons = lessons
     .filter((lesson) => lesson.day === day)
     .sort((a, b) => a.start - b.start);
@@ -41,46 +53,55 @@ export default function DashboardPage() {
     day: "numeric",
     weekday: "long",
   }).format(now);
+  const hour = koreaTime(now);
+  const next = todayLessons.find(lesson => lesson.end > hour);
+  const inClass = !!next && next.start <= hour;
+  const published = meals.menu?.date === meals.clock.date ? meals.menu.halls : [];
+  const available = published.flatMap(hall => {
+    const lines = hall.meals.find(meal => meal.period === meals.clock.period)?.lines ?? [];
+    const option = mealOptions(lines).find(item => item.price || item.dishes.some(d => !/운영\s*안\s*함|미운영|휴무|미등록/.test(d)));
+    return option ? [{ hall, option }] : [];
+  });
+  const dish = available[0];
   return (
     <section className="dashboard">
       <header className="dashboard-header">
-        <Link className="wordmark" to="/home">
+        <span className="wordmark">
           밥길<span>bapgil</span>
-        </Link>
+        </span>
       </header>
-      <div className="dashboard-greeting">
-        <p>{date}</p>
-        <h1>
-          오늘의 캠퍼스,
-          <br />
-          한눈에 밥길.
-        </h1>
+      <div className="dashboard-greeting home-focus">
+        <p>{next ? inClass ? "진행 중인 수업" : "다음 수업" : "오늘의 캠퍼스"}</p>
+        <h1>{next?.title ?? "오늘은 어디서 먹을까요?"}</h1>
+        {next && <span>{formatTime(inClass ? next.end : next.start)}에 {inClass ? "끝나요" : "시작해요"}</span>}
+        <IconSoup className="home-bowl" size={48} stroke={1.5} aria-hidden="true" />
       </div>
-      <Link className="dashboard-hero" to="/food">
-        <div className="hero-orb" aria-hidden="true" />
-        <span className="hero-kicker">
-          <IconToolsKitchen2 size={17} />{" "}
-          {isDemo ? "학생회관 · 예시 혼잡도" : "학생회관 혼잡도"}
-        </span>
-        <h2>
-          밥 먹으러 가기 전,
-          <br />
-          지금 얼마나 붐빌까요?
-        </h2>
-        <span className="hero-bottom">
-          학생회관 혼잡도 확인{" "}
-          <span className="hero-arrow">
-            <IconArrowUpRight size={24} />
-          </span>
-        </span>
-      </Link>
-      <ExpandSchedule lessons={todayLessons} />
+      <section className="home-agenda" aria-label="오늘 일정 요약">
+        <strong>{date}</strong>
+        <div><IconClock size={19} aria-hidden="true" />
+          <span>{next ? <><b>{next.title}</b><small>{formatTime(next.start)} – {formatTime(next.end)}</small></>
+            : todayLessons.length ? "오늘 수업이 모두 끝났어요." : "오늘 등록된 수업이 없어요."}</span>
+          {next && <strong>{inClass ? "수업 중" : Math.round((next.start - hour) * 60) + "분 후"}</strong>}
+        </div>
+      </section>
+      <div className="home-tiles">
+        <Link to="/timetable">
+          <span><IconCalendarEvent size={17} /> 오늘 일정</span>
+          <strong>{todayLessons.length}개 수업</strong>
+          <small>내 시간표 보기 ›</small>
+        </Link>
+        <Link to={dish ? "/food#hall-menu-" + dish.hall.name.match(/\d+/)?.[0] : "/food"}>
+          <span><IconSoup size={18} /> 오늘 {meals.clock.period}</span>
+          <strong>{dish ? dish.option.dishes[0] || dish.option.title : meals.error ? "식단 조회 실패" : !meals.menu ? "불러오는 중…" : "공개 메뉴 없음"}</strong>
+          <small>{dish ? [dish.hall.name, dish.option.price].filter(Boolean).join(" · ") : "학생회관 식단 보기 ›"}</small>
+        </Link>
+      </div>
       <div className="dashboard-section-heading">
-        <h2>식당 확인하기</h2>
-        <span>{isDemo ? "예시 정보" : "식사 공간"}</span>
+        <h2>학생회관 혼잡도</h2>
+        {isDemo && <span>예시 데이터</span>}
       </div>
       <div className="dashboard-places">
-        {loading && <p role="status">불러오는 중...</p>}
+        {loading && !data && <p role="status">불러오는 중...</p>}
         {error && (
           <p role="alert">
             장소를 불러오지 못했어요.{" "}
@@ -96,8 +117,9 @@ export default function DashboardPage() {
             </span>
             <span>
               <strong>{place.label}</strong>
-              <small>{place.items.length}개 구역 살펴보기</small>
+              <small>{observationNote(place, !!error) || "구역별 혼잡도 보기"}</small>
             </span>
+            <HallBadge level={congestionSummary(place.items, forHall(place.id))} />
             {place.items.some(item => favorites.includes(zoneKey(place.id, item.id))) ? (
               <IconStar size={18} className="saved-star" />
             ) : (
@@ -106,7 +128,6 @@ export default function DashboardPage() {
           </Link>
         ))}
       </div>
-      <p className="dashboard-signoff">조금 더 편한 캠퍼스 생활.</p>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { observationNote } from "../features/status/observation";
 import { SpringDropdown } from "../components/SpringDropdown";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
@@ -13,10 +14,10 @@ import {
   applyThresholds,
   congestionSummary,
   floorPlans,
-  orderedZones,
+  zoneEntries,
   zoneLevel,
   zoneLabels,
-  zoneSymbol,
+
 } from "../features/status/zones";
 import { useSaved } from "../useSaved";
 import {
@@ -75,7 +76,9 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
 );
 
   // 선택된 구역과 그 구역의 즐겨찾기 여부
-  const selectedItem = items.find((item) => item.id === selected);
+  const entries = zoneEntries(id, items);
+  const selection = entries.find(entry => entry.id === selected);
+  const selectedItem = selection?.item;
   const selectedKey = selectedItem ? zoneKey(id, selectedItem.id) : null;
   const selectedFavorite =
     selectedKey !== null && favorites.includes(selectedKey);
@@ -100,22 +103,20 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
           options={[
             { id: "1", label: "제 1 학생회관" },
             { id: "2", label: "제 2 학생회관" },
+            { id: "3", label: "제 3 학생회관" },
+            { id: "4", label: "제 4 학생회관" },
           ]}
           onChange={(value) => { setSelected(null); navigate(`/category/${value}`); }}
         />
       </header>
       <h1 className="congestion-heading">전체 혼잡도</h1>
-      <p className="timestamp">
-        {showLive
-          ? live
-            ? `${new Date(Date.parse(live.windowStart) + 30000).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul" })} KST 관측`
-            : "측정 정보 없음"
-          : isDemo
-          ? "10/1 13:28 KST · 예시 데이터"
-          : data?.updatedAt
-            ? `${new Date(data.updatedAt).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul" })} KST 관측`
-            : !data ? "" : !summary ? "측정 정보 없음" : "측정 시각 미제공"}
+<div className="observation-line"><p className="timestamp">
+{showLive ? live ? new Date(Date.parse(live.windowStart) + 30000).toLocaleTimeString("ko-KR", { timeZone:"Asia/Seoul" }) + " KST 관측" : "측정 정보 없음" : data && observationNote(data, !!error)}
       </p>
+        {data && !error && <button type="button" aria-label="혼잡도 새로고침" disabled={loading || (showLive && liveLoading)} onClick={() => {refetch(); if (showLive) refetchLive();}}>
+          <IconRefresh size={17} className={loading ? "spin" : ""} />
+        </button>}
+      </div>
       {loading && !data && (
         <p role="status" className="empty">
           불러오는 중...
@@ -123,11 +124,11 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
       )}
       {error && (
         <div className="notice" role="alert">
-          갱신 실패. 표시된 정보는 이전 수신 값입니다.{" "}
+          {data ? "갱신이 끊겨 마지막 수신 결과를 표시해요." : "혼잡도 정보를 받지 못했어요."}{" "}
           <button onClick={refetch}>다시 시도</button>
         </div>
       )}
-      {data && (
+      {data && (plan || entries.length > 0) && (
         <>
           <div className="congestion-panel">
             <div className="welcome-preview-heading">
@@ -153,34 +154,34 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
                 onSelect={setSelected}
               />
             )}
-            <div className="zone-result" key={selectedItem?.id ?? "idle"} data-selected={!!selectedItem}>
-              <span role="status">{selectedItem ? <>
+            <div className="zone-result" key={selection?.id ?? "idle"} data-selected={!!selection}>
+              <span role="status">{selection ? <>
                 <i style={{ background: `var(--floor-${zoneLevel(selectedItem)})` }} />
-                {selectedItem.label} · <strong>{zoneLabels[zoneLevel(selectedItem)]}</strong>
-                {showLive && live && isHall2SensorZone(selectedItem) && ` · ${selectedItem.value.toFixed(1)}회/5초`}
-              </> : items.length ? "구역을 눌러 확인하세요" : "아직 수신된 구역 정보가 없어요."}</span>
+                {selection.label} · <strong>{zoneLabels[zoneLevel(selectedItem)]}</strong>
+                {showLive && live && selectedItem && isHall2SensorZone(selectedItem) && ` · ${selectedItem.value.toFixed(1)}회/5초`}
+              </> : entries.length ? "구역을 눌러 확인하세요" : "아직 수신된 구역 정보가 없어요."}</span>
               {selectedItem && <button className="round" aria-label={`${selectedItem.label} 즐겨찾기 ${selectedFavorite ? "해제" : "추가"}`} aria-pressed={selectedFavorite} onClick={toggleFavorite}>
                 <IconStar size={20} fill={selectedFavorite ? "currentColor" : "none"} />
               </button>}
             </div>
-            <div className="zone-list" style={{ gridTemplateRows: `repeat(${Math.max(1, Math.ceil(items.length / 2))}, 27px)` }}>
-              {orderedZones(id, items).map((item) => {
-                const level = zoneLevel(item);
-                const isFavorite = favorites.includes(zoneKey(id, item.id));
+            <div className="zone-list" style={{ gridTemplateRows: `repeat(${Math.max(1, Math.ceil(entries.length / 2))}, 27px)` }}>
+              {entries.map((entry) => {
+                const level = zoneLevel(entry.item);
+                const isFavorite = favorites.includes(zoneKey(id, entry.id));
                 return (
                   <button
-                    key={item.id}
-                    className={`zone ${selected === item.id ? "selected" : ""}`}
+                    key={entry.id}
+                    className={`zone ${selected === entry.id ? "selected" : ""}`}
                     onClick={() =>
-                      setSelected(selected === item.id ? null : item.id)
+                      setSelected(selected === entry.id ? null : entry.id)
                     }
-                    aria-pressed={selected === item.id}
+                    aria-pressed={selected === entry.id}
                   >
                     <span className="zone-number">
-                      {zoneSymbol(id, item.zoneId ?? item.id)}
+                      {entry.symbol}
                     </span>
                     <span className="zone-name">
-                      {item.label}
+                      {entry.label}
                       {isFavorite && (
                         <IconStar
                           className="zone-star"
@@ -199,16 +200,6 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
             </div>
           </div>
           {id === "2" && <p className="zone-note">배식구 A·B는 배식대 주변 공간의 혼잡도를 나타내요. 줄 길이나 대기시간을 뜻하지 않아요.</p>}
-          <div className="detail-footer">
-            <button
-              className="round"
-              aria-label="혼잡도 새로고침"
-              disabled={loading || (showLive && liveLoading)}
-              onClick={() => { refetch(); if (showLive) refetchLive(); }}
-            >
-              <IconRefresh size={22} className={loading ? "spin" : ""} />
-            </button>
-          </div>
           {saveError && (
             <p role="alert" className="notice">
               {saveError}

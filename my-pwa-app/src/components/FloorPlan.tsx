@@ -28,6 +28,8 @@ export function FloorPlan({
       {plan.corridor && <div className="floor-corridor" aria-label="공용 통로" />}
       {plan.zones.map((zone) => {
         const item = items.find((item) => (item.zoneId ?? item.id) === zone.id);
+        const kiosk = plan.id === "2" && zone.id === "6";
+        const key = item?.id ?? zone.id;
         const level = zoneLevel(item);
         return (
           <button
@@ -39,11 +41,11 @@ export function FloorPlan({
               width: `${(zone.w / plan.width) * 100}%`,
               height: `${(zone.h / plan.height) * 100}%`,
             }}
-            disabled={!item}
-            aria-label={`${zoneSymbol(plan.id, zone.id)} ${item?.label ?? "미연결 구역"} · ${zoneLabels[level]}`}
-            aria-pressed={!!item && selected === item.id}
+            disabled={!item && !kiosk}
+            aria-label={`${zoneSymbol(plan.id, zone.id)} ${kiosk ? "키오스크" : item?.label ?? "미연결 구역"} · ${zoneLabels[level]}`}
+            aria-pressed={selected === key}
             onClick={() =>
-              item && onSelect(selected === item.id ? null : item.id)
+              onSelect(selected === key ? null : key)
             }
           >
             <ZoneMark hall={plan.id} zone={zone.id} />

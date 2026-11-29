@@ -1,3 +1,4 @@
+import { displayLevel } from "./sensitivity.ts"
 import type { StatusData, StatusLevel } from './types'
 
 export const LEVEL_COLORS: Record<StatusLevel, string> = {
@@ -16,10 +17,7 @@ const LEVEL_ORDER: StatusLevel[] = ['normal', 'warning', 'danger']
 
 // 작은 구역 하나의 상태
 export function getLevel(data: StatusData): StatusLevel {
-  if (data.level) return data.level
-  if (data.value >= 80) return 'danger'
-  if (data.value >= 50) return 'warning'
-  return 'normal'
+  return displayLevel(data.value, data.level)
 }
 
 export function getColor(data: StatusData): string {

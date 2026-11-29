@@ -1,0 +1,13 @@
+.congestion-adjust { width: 100%; min-width: 0; padding: 10px 6px; color: var(--ink); }
+.congestion-adjust p { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.jelly-rail { position: relative; margin: 40px 5px 0; height: 44px; touch-action: none; user-select: none; cursor: pointer; border-radius: 12px; }
+.jelly-rail svg { display: block; overflow: visible; pointer-events: none; fill: var(--accent); }
+.jelly-rail text { fill: white; font-family: inherit; font-size: 12px; font-weight: 700; opacity: 0; }
+.jelly-ticks, .jelly-labels { display: flex; justify-content: space-between; }
+.jelly-ticks { margin: 0 17px; height: 8px; }
+.jelly-ticks i { width: 1px; height: 8px; background: var(--muted); opacity: .45; }
+.jelly-ticks i:nth-child(5n+1) { height: 8px; }
+.jelly-ticks i[data-lit=true] { background: var(--accent-text); opacity: 1; }
+.jelly-labels { margin-top: 5px; color: var(--muted); font-size: 12px; }
+.congestion-adjust button { margin-top: 12px; min-height: 44px; padding: 0; background: transparent; color: var(--accent-text); font: inherit; font-size: 14px; }
+.congestion-adjust button:disabled { color: var(--muted); }

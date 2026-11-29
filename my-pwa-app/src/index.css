@@ -255,26 +255,6 @@ main {
 .ready {
   background: #666;
 }
-.detail-footer {
-  margin-top: 8px;
-  background: var(--surface);
-  border-radius: 32px;
-  min-height: 78px;
-  display: flex;
-  align-items: center;
-  padding: 12px 16px;
-  gap: 2px;
-}
-.detail-footer p {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.5;
-  flex: 1;
-}
-.detail-footer .round {
-  width: 38px;
-  height: 44px;
-}
 .page-heading {
   padding: 10px 12px 24px;
 }
@@ -1635,6 +1615,7 @@ button:active { filter: brightness(.94); }
 }
 /* 제 2 학생회관 도면 */
 .floor-plan-2:before {
+  border: 0;
   top: 0;
   width: 100%;
   height: 100%;
@@ -1737,3 +1718,71 @@ button:active { filter: brightness(.94); }
   font-size: 11px;
   opacity: 0.7;
 }
+
+.profile-fields { width: 100%; min-width: 0; }
+.profile-fields label { display: flex; align-items: center; gap: 12px; margin: 0; padding: 4px 0; font-size: 15px; }
+.profile-fields input { flex: 1; width: 0; min-width: 0; margin: 0; padding: 12px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; text-align: right; }
+.profile-fields input:focus-visible { background: var(--surface); }
+.profile-fields label + label { border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+.profile-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.profile-actions span { color: var(--muted); font-size: 13px; }
+.profile-actions button { min-height: 44px; padding: 0 8px; background: transparent; color: var(--accent-text); font: inherit; font-weight: 650; }
+.profile-actions button:disabled { color: var(--muted); }
+
+.congestion-guide { margin: 16px 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.congestion-guide summary { padding: 10px 0; cursor: pointer; color: var(--ink); font-weight: 600; }
+.congestion-guide p { margin: 4px 0 10px; }
+.meal-menu-link { display: inline-block; padding: 10px 0; font-size: 15px; color: var(--accent-text); }
+
+.food-tabs { position: relative; display: inline-flex; padding: 3px; margin-bottom: 16px; background: var(--field); border-radius: 999px; }
+.food-tabs > span { position: absolute; left: 0; inset-block: 3px; border-radius: inherit; background: var(--accent); pointer-events: none; }
+.food-tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 16px; border-radius: inherit; color: var(--ink); background: transparent; font: inherit; font-size: 14px; }
+.food-tabs button[aria-selected=true] { color: white; }
+
+.hall-menus { margin-top: 24px; }
+.hall-menus header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.hall-menus h2 { font-size: 18px; }
+.hall-menus small { color: var(--muted); }
+.hall-menus details { padding: 0 16px; border-radius: 16px; margin-bottom: 6px; background: var(--surface); }
+.hall-menus summary { padding: 14px 0; cursor: pointer; font-weight: 600; }
+.hall-menus details a { display: inline-block; padding-bottom: 14px; color: var(--accent-text); }
+.hall-meal { display: grid; grid-template-columns: 3em 1fr; gap: 6px; padding-bottom: 12px; line-height: 1.55; font-size: 14px; }
+.hall-meal span { white-space: pre-line; }
+
+.observation-line { display: flex; align-items: center; gap: 2px; margin-bottom: 10px; }
+.observation-line .timestamp { margin: 0; }
+.observation-line button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); background: transparent; border-radius: 50%; }
+
+ .dining-map { overflow: hidden; border-radius: 22px; background: var(--surface); }
+.dining-map-sheet { position: relative; }
+.dining-map-sheet img { display: block; width: 100%; height: auto; }
+.dining-map-sheet button { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; transform: translate(-50%, -100%); background: transparent; }
+.dining-map-sheet button span { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: white; background: #303337; font-weight: 750; box-shadow: 0 2px 6px #0004; }
+.dining-map-sheet button span::after { content: ""; position: absolute; top: 95%; border: 6px solid transparent; border-bottom: 0; border-top-color: #303337; }
+.dining-map-sheet button[aria-pressed=true] span { background: var(--accent); }
+.dining-map-sheet button[aria-pressed=true] span::after { border-top-color: var(--accent); }
+.map-credit { position: absolute; right: 5px; bottom: 4px; font-size: 11px; background: #fffffff2; color: #222; padding: 2px 4px; border-radius: 4px; }
+.dining-map-info { padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.dining-map-info small { flex-basis: 100%; color: var(--muted); }
+.dining-map-info a { padding: 10px 6px 6px 0; color: var(--accent-text); font-size: 14px; }
+
+.dining-lunch { flex-basis: 100%; padding: 4px 0; }
+.dining-lunch p { margin: 3px 0; font-size: 16px; }
+.dining-lunch p strong { white-space: nowrap; }
+.dining-lunch p a { padding: 0; }
+.dining-map-sheet { max-width: 410px; margin-inline: auto; }
+
+.home-focus { position: relative; padding-right: 64px; }
+.home-focus h1 { text-wrap: balance; overflow-wrap: anywhere; }
+.home-focus > span { display: block; color: var(--muted); margin-top: 6px; }
+.home-bowl { position: absolute; right: 8px; bottom: 12px; color: var(--accent-text); transform: rotate(-8deg); }
+.home-agenda, .home-tiles > a { background: var(--surface); border-radius: 22px; padding: 17px; }
+.home-agenda > strong { font-size: 15px; }
+.home-agenda > div { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 13px 12px; background: var(--field); border-radius: 14px; font-size: 14px; }
+.home-agenda svg, .home-tiles svg { color: var(--accent-text); flex-shrink: 0; }
+.home-agenda > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.home-agenda small, .home-tiles small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.home-tiles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 10px 0 22px; }
+.home-tiles > a { display: flex; flex-direction: column; align-items: flex-start; }
+.home-tiles span { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: auto; }
+.home-tiles strong { padding-top: 22px; line-height: 1.25; font-size: 19px; overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { displayLevel } from "./sensitivity.ts";
 import type { StatusData } from "./types";
 export type ThresholdSource = Thresholds | ((item: StatusData) => Thresholds);
 export type ZoneThresholdMap = Record<string, Thresholds>;
@@ -52,7 +53,7 @@ export function applyThresholds(
     return { ...item, level: levelByValue(item.value, t) };
   });
 }
-import Byelidali from "../../assets/Byelidali.png"; // 이미지 가져오기
+
 // 변경 후
 export function congestionSummary(
   items: StatusData[],
@@ -67,13 +68,25 @@ const zoneSymbols: Record<string, Record<string, string>> = {
   "1": { "0": "99", "1": "K", "2": "1", "3": "2", "4": "A", "5": "B", "6": "C", "7": "GS", "8": "3", "9": "4" },
   "2": { "0": "99", "1": "A", "2": "2", "3": "1", "4": "2", "5": "GS","6": "K" },
 };
-const symbolImages: Record<string, string> = { // 이미지 적용
-  B : Byelidali,
+// Display-only entries stay separate from measurements and the hall average.
+export function zoneEntries(hall: string, items: StatusData[]) {
+  const defaults = hall === "2" ? [{ id: "6", label: "키오스크", symbol: "K" }]
+    : hall === "3" || hall === "4" ? [
+      { id: "serving", label: "배식 구역", symbol: "A" },
+      { id: "dining", label: "식사 구역", symbol: "1" },
+    ] : [];
+  const entries = items.map(item => {
+    const zone = item.zoneId ?? item.id;
+    const known = defaults.find(d => d.id === zone || d.label.replace(/\s/g, "") === item.label.replace(/\s/g, ""));
+    return { id: item.id, label: known?.label ?? item.label, symbol: known?.symbol ?? zoneSymbol(hall, zone), item };
+  });
+  const missing = defaults.filter(d => !entries.some(entry => entry.label === d.label));
+  return [...entries, ...missing.map(d => ({...d, item: undefined}))].sort((a, b) => {
+    const rank = (symbol: string) => displayOrder.includes(symbol) ? displayOrder.indexOf(symbol) : displayOrder.length;
+    return rank(a.symbol) - rank(b.symbol);
+  });
 }
-// 이미지가 없는 기호는 undefined → 화면에서는 글자로 대체
-export function zoneImage(hall: string, zone: string): string | undefined {
-  return symbolImages[zoneSymbol(hall, zone)];
-}
+
 export function zoneSymbol(hall: string, zone: string) {
   return zoneSymbols[hall]?.[zone] ?? "–";
 }
@@ -95,10 +108,7 @@ export const zoneLabels = {
 export function zoneLevel(item?: StatusData) {
   if (!item) return "unknown";
   if (item.status === "ready") return "ready";
-  return (
-    item.level ??
-    (item.value >= 80 ? "danger" : item.value >= 50 ? "warning" : "normal")
-  );
+  return item.level ?? displayLevel(item.value);
 }
 // Coordinates follow the user-supplied first student center floor plan.
 export const floorZones = [
