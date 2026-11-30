@@ -275,7 +275,7 @@ export function createExhibit({
           !!last &&
           now() - last.received <= Math.max(90, s.interval * 1.5) * 1000 &&
           !(s.mode === "simulation" && s.offline[id]),
-        latest: r && { label: r.label, t: r.t, at: r.at },
+        latest: r && { votes: r.votes, label: r.label, t: r.t, at: r.at },
         ...(admin && {
           result: r && {...r, nearest: r.nearest.map(n => ({...n, xy: models[id].project(n.z)}))},
           raw: last && JSON.parse(last.raw),

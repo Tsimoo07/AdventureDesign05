@@ -14,7 +14,22 @@ export function exhibitSpace(symbol:string, mode:string) {
   if (/^[1-4]$/.test(symbol)) return "dining";
   return null;
 }
-type PublicZone = {hall:number;space:string;delayed:boolean;latest?:{label:keyof typeof exhibitLevels;at:number}};
+type Label = keyof typeof exhibitLevels;
+const orderedLabels: Label[] = ["여유", "보통", "혼잡"];
+type Reading = {label: Label; at: number; votes?: Record<Label, number>};
+
+export function personalLabel(reading: Reading, sensitivity: number): Label {
+  const {label, votes} = reading;
+  if (!votes || sensitivity === 50) return label;
+  const adjacent = orderedLabels[orderedLabels.indexOf(label) + Math.sign(sensitivity - 50)];
+  if (!adjacent || !votes[adjacent]) return label;
+  const total = orderedLabels.reduce((sum, key) => sum + votes[key], 0);
+  // At either endpoint, a neighboring class can trail by up to 25% of all votes.
+  const margin = total * Math.abs(sensitivity - 50) / 200;
+  return votes[label] - votes[adjacent] <= margin ? adjacent : label;
+}
+
+type PublicZone = {hall:number;space:string;delayed:boolean;latest?:Reading | null};
 export type ExhibitStatus = { mode:"simulation"|"device";zones:PublicZone[] };
 
 // Ordinary PWA hosts have no exhibition endpoint (404 or SPA fallback HTML).

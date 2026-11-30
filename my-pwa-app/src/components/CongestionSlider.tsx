@@ -126,11 +126,12 @@ export function CongestionSlider({saved, save, error}: {
     <div className="jelly-ticks" aria-hidden="true">{[0, 50, 100].map(stop =>
       <i key={stop} data-lit={stop <= value} />)}</div>
     <div className="jelly-labels"><span>여유롭게</span><span>기본</span><span>민감하게</span></div>
-    <p>내 기준 · 보통 {thresholds(value).moderate}점부터 · 혼잡 {thresholds(value).busy}점부터</p>
+    <p>점수 기반 구역 · 보통 {thresholds(value).moderate}점부터 · 혼잡 {thresholds(value).busy}점부터</p>
     <button type="button" disabled={value === 50} onClick={() => settle(50, 420, 34)}>기본값으로 복원</button>
     <details className="congestion-guide">
       <summary>혼잡도는 어떻게 정하나요?</summary>
-      <p>전체 혼잡도는 측정된 구역 점수(0~100)의 평균이에요. 준비 중인 구역은 제외해요.</p>
+      <p>1·2학생회관 지도에서는 k-NN 이웃들의 표가 인접한 두 단계로 갈릴 때 내 기준을 적용해요. 기본값과 만장일치 결과는 서버 판정을 유지해요. 회관 배지는 구역 중 가장 높은 단계를 보여줘요.</p>
+      <p>점수 기반 화면의 전체 혼잡도는 측정된 구역 점수(0~100)의 평균이에요. 준비 중인 구역은 제외해요.</p>
       <p>기본 기준은 50점 미만이면 원활, 50점 이상 80점 미만이면 보통, 80점 이상이면 혼잡이에요. 점수는 좌석 점유율이나 대기시간과는 달라요.</p>
       <p>개별 구역은 서버가 판정한 단계가 있으면 그 단계를 우선해요.</p>
     </details>

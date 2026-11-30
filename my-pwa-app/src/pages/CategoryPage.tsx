@@ -1,4 +1,4 @@
-import {exhibitLevels, exhibitSpace, exhibitStatus} from "../features/exhibit/publicStatus";
+import {personalLabel, exhibitLevels, exhibitSpace, exhibitStatus} from "../features/exhibit/publicStatus";
 import { diningHours, diningHoursSource, shopHours, zoneService } from "../features/diningHours";
 import { useMealClock } from "../components/HallMenus";
 import { observationNote } from "../features/status/observation";
@@ -27,7 +27,7 @@ import {
   zoneKey,
   isStringArray,
 } from "../features/status/favorites";
-import { savedCongestionThresholds } from "../features/status/sensitivity";
+import { readSensitivity, savedCongestionThresholds } from "../features/status/sensitivity";
 
 export default function CategoryPage() {
   const navigate = useNavigate();
@@ -47,8 +47,10 @@ export default function CategoryPage() {
   const data = result.data?.category.id === id ? result.data.category : undefined;
   const exhibit = data && result.data?.exhibit;
   const group = exhibit?.zones.filter(z => z.hall === Number(id)) ?? [];
-  const measured = group.flatMap(z => z.latest ? [z.latest] : []);
-  const peak = ["혼잡","보통","여유"].find(label => measured.some(z => z.label === label)) as keyof typeof exhibitLevels | undefined;
+  const sensitivity = readSensitivity();
+  const measured = group.flatMap(z => z.latest ? [{...z.latest, display:personalLabel(z.latest, sensitivity)}] : []);
+  const peak = (["혼잡","보통","여유"] as const).find(label => measured.some(z => z.display === label));
+  const serverPeak = (["혼잡","보통","여유"] as const).find(label => measured.some(z => z.label === label));
   const showLive = !!data && !exhibit && id === "2" && !isEvaluation;
   const liveFetcher = useCallback(
     (signal: AbortSignal) => showLive ? fetchHall2Observation(signal) : Promise.resolve(null),
@@ -92,9 +94,11 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
     if (space) {
       const reading = group.find(z => z.space === space);
       const latest = reading?.latest;
-      return {...entry, level: latest ? exhibitLevels[latest.label] : "unknown" as const,
-        statusLabel: latest?.label ?? "측정 대기", availability: {open:null,
-          note: [exhibit.mode === "simulation" ? "시뮬레이션" : "ESP32 실측",
+      const display = latest && personalLabel(latest, sensitivity);
+      const changed = latest && display !== latest.label;
+      return {...entry, level: display ? exhibitLevels[display] : "unknown" as const,
+        statusLabel: changed ? "내 기준 " + display : display ?? "측정 대기", availability: {open:null,
+          note: [changed ? "기본 판정 " + latest.label : "", exhibit.mode === "simulation" ? "시뮬레이션" : "ESP32 실측",
             reading?.delayed && latest ? "갱신 지연" : "", latest ? new Date(latest.at).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul"}) : "구간 수신 대기"].filter(Boolean).join(" · ")}};
     }
     const level = availability.open === false ? "ready" : zoneLevel(entry.item);
@@ -165,7 +169,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
         <>
           <div className="congestion-panel">
             <div className="welcome-preview-heading">
-              <strong className="hall-title">{data.label}{exhibit ? <span className={`badge ${peak ? exhibitLevels[peak] : "unknown"}`}>{peak ? "구역 최고 · " + peak : "측정 대기"}</span> : <HallBadge level={summary} />}</strong>
+              <strong className="hall-title">{data.label}{exhibit ? <span className={`badge ${peak ? exhibitLevels[peak] : "unknown"}`}>{peak ? (peak !== serverPeak ? "내 기준 최고 · " : "구역 최고 · ") + peak : "측정 대기"}</span> : <HallBadge level={summary} />}</strong>
             </div>
             {showLive && (
               <p className="zone-note" role="status">

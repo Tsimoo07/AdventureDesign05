@@ -99,7 +99,7 @@ function snapshot(s,now,admin){
     const r=s.latest[id],last=s.raw[id];
     return {id,hall,space,connected:!!last && now-last.at<=Math.max(90,s.interval*1.5)*1000&&!s.offline[id],
       delayed:!r||!!s.offline[id]||last?.raw.windowStart>r.t||(s.mode==="device"?now-r.t-minute>90000:now-r.at>Math.max(10,s.interval*1.5)*1000 || r.t<s.anchor+(s.step-1)*minute),
-      latest:r?{t:r.t,at:r.at,label:r.label}:null,...(admin&&{result:r,raw:last?.raw,history:s.history[id]||[],plot:models[id].plot,mean:models[id].mean,sd:models[id].sd})};
+      latest:r?{t:r.t,at:r.at,label:r.label,votes:r.votes}:null,...(admin&&{result:r,raw:last?.raw,history:s.history[id]||[],plot:models[id].plot,mean:models[id].mean,sd:models[id].sd})};
   });
   return {mode:s.mode,running:s.running,interval:s.interval,serverTime:now,zones,...(admin&&{
     k:s.k,step:s.step,next:s.mode==="device"?(Math.floor(now/minute)+1)*minute:s.next,referenceSize:6000,publicUrl,offline:s.offline,bias:s.bias,
