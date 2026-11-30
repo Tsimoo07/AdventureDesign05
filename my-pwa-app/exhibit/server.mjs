@@ -39,9 +39,41 @@ async function body(req) {
   } catch {}
   fail(400, "JSON 객체가 필요합니다");
 }
+// Each stream has its own SQLite samples, receiver windows and classifier settings.
+export function createSplitExhibit(options) {
+  const {dbPath, adminKey, panelKey, sensorKey} = options;
+  if ([adminKey,panelKey,sensorKey].some(key => !key) || new Set([adminKey,panelKey,sensorKey]).size !== 3)
+    throw Error("서로 다른 운영·시연·기기 키가 필요합니다");
+  mkdirSync(dirname(resolve(dbPath)), {recursive:true});
+  const meta = new DatabaseSync(dbPath + ".access");
+  meta.exec("CREATE TABLE IF NOT EXISTS access(id INTEGER PRIMARY KEY, source TEXT, panelViews INTEGER, adminLogins INTEGER); INSERT OR IGNORE INTO access VALUES(1,'simulation',0,0)");
+  let previousMode = "simulation";
+  if (existsSync(dbPath)) {
+    const old = new DatabaseSync(dbPath);
+    try {
+      if(old.prepare("SELECT name FROM sqlite_master WHERE name='settings'").get())
+        previousMode = JSON.parse(old.prepare("SELECT data FROM settings WHERE id=1").get().data).mode;
+    } finally {old.close();}
+  }
+  const sessions = new Map();
+  const primary = createExhibit({...options, dbPath:previousMode === "simulation" ? dbPath : dbPath + ".simulation", role:"panel", meta, sessions});
+  const devices = createExhibit({...options, dbPath:previousMode === "device" ? dbPath : dbPath + ".device", role:"admin", meta, sessions});
+  const dispatch = primary.listeners("request")[0];
+  primary.removeListener("request",dispatch);
+  primary.on("request",(req,res)=>{
+    const path = new URL(req.url,"http://localhost").pathname;
+    const device = ["/api/exhibit/admin","/api/exhibit/admin-login","/api/exhibit/control","/api/exhibit/qr","/api/exhibit/measurements"].includes(path)
+      || (path === "/api/exhibit/status" && meta.prepare("SELECT source FROM access").get().source === "device");
+    if(device) devices.emit("request",req,res);
+    else dispatch(req,res);
+  });
+  primary.on("close",()=>{devices.emit("close");meta.close();});
+  return primary;
+}
 export function createExhibit({
   dbPath,
   adminKey,
+  panelKey, role, meta, sessions = new Map(),
   sensorKey,
   publicUrl,
   now = Date.now,
@@ -92,7 +124,7 @@ export function createExhibit({
     signature,
     flowVersion: 1,
     run: 1,
-    mode: "simulation",
+    mode: role === "admin" ? "device" : "simulation",
     running: false,
     k: 5,
     interval: 60,
@@ -114,7 +146,6 @@ export function createExhibit({
     } else save({...previous, flowVersion: 1});
   }
   const simKey = randomBytes(32).toString("hex");
-  const sessions = new Map();
   function log(msg) {
     db.prepare("INSERT INTO logs(at,msg) VALUES(?,?)").run(now(), msg);
   }
@@ -315,7 +346,7 @@ export function createExhibit({
       const res = await fetch(
         "http://127.0.0.1:" +
           server.address().port +
-          "/api/exhibit/measurements",
+          (role === "panel" ? "/api/exhibit/simulation-ingest" : "/api/exhibit/measurements"),
         {
           method: "POST",
           headers: {
@@ -331,7 +362,7 @@ export function createExhibit({
     }
   }
   const server = http.createServer(async (req, res) => {
-    const path = new URL(req.url, "http://localhost").pathname;
+    let path = new URL(req.url, "http://localhost").pathname;
     const json = (obj, status = 200) => {
       res.writeHead(status, {
         "content-type": "application/json; charset=utf-8",
@@ -342,6 +373,10 @@ export function createExhibit({
     try {
       if (path.startsWith("/api/exhibit/")) {
         const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+        if(role === "panel" && path === "/api/exhibit/simulation-ingest"){
+          if(!secretMatches(token,simKey)) fail(401,"시연 수신 인증 필요");
+          path = "/api/exhibit/measurements";
+        }
         if (path === "/api/exhibit/measurements" && req.method === "POST") {
           const sim = secretMatches(token, simKey);
           if (!sim && !secretMatches(token, sensorKey))
@@ -372,7 +407,23 @@ export function createExhibit({
             sessions.set(session, now());
           return json(snapshot(get(), false));
         }
-        if (!secretMatches(token, adminKey)) fail(401, "관리자 인증 필요");
+        if (!secretMatches(token, role === "panel" ? panelKey : adminKey)) fail(401,"인증 필요");
+        if(role){
+          const base = "/api/exhibit/" + role;
+          if(path === base+"-login" && req.method === "POST"){
+            meta.exec(role === "panel" ? "UPDATE access SET panelViews=panelViews+1" : "UPDATE access SET adminLogins=adminLogins+1");
+            return json({ok:true});
+          }
+          if(path === base && req.method === "GET"){
+            const stats = meta.prepare("SELECT source,panelViews,adminLogins FROM access").get();
+            return json({...snapshot(get(),true),...(role === "admin" ? stats : {source:stats.source})});
+          }
+          if(role === "panel"){
+            if(path === base+"-qr") path="/api/exhibit/qr";
+            else if(path === base+"-control") path="/api/exhibit/control";
+            else fail(404,"경로 없음");
+          }
+        }
         if (path === "/api/exhibit/admin" && req.method === "GET")
           return json(snapshot(get(), true));
         if (path === "/api/exhibit/qr" && req.method === "GET") {
@@ -388,6 +439,13 @@ export function createExhibit({
         }
         if (path === "/api/exhibit/control" && req.method === "POST") {
           const { action, value, id } = await body(req);
+          if(role === "admin" && action === "source"){
+            if(!["device","simulation"].includes(value)) fail(422,"표시 대상 오류");
+            meta.prepare("UPDATE access SET source=?").run(value);
+            return json({ok:true});
+          }
+          if(role === "admin" && action !== "k") fail(403,"실측 설정만 변경할 수 있습니다");
+          if(role === "panel" && !["k","interval","tick","reset","start","stop","bias","offline"].includes(action)) fail(403,"시연 설정만 변경할 수 있습니다");
           if (action === "tick") await tick();
           else {
             const s = get();
@@ -518,7 +576,8 @@ if (
     "/category/1",
     process.env.EXHIBIT_PUBLIC_URL || "http://localhost:" + port,
   ).href;
-  const server = createExhibit({
+  const server = createSplitExhibit({
+    panelKey: process.env.EXHIBIT_PANEL_KEY,
     dbPath: process.env.EXHIBIT_DB || resolve(here, "data/exhibit.sqlite"),
     adminKey: process.env.EXHIBIT_ADMIN_KEY,
     sensorKey: process.env.EXHIBIT_SENSOR_KEY,

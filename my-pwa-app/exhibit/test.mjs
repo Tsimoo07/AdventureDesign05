@@ -198,3 +198,33 @@ test("synthetic lunch flow peaks move from ordering to serving to seats", () => 
     assert.ok(peaks[1][0] > peaks[0][0]);
   }
 });
+
+test("separate panel, device and visitor permissions and counters", async () => {
+  const {createSplitExhibit} = await import("./server.mjs");
+  const dir = mkdtempSync(join(tmpdir(),"roles-"));
+  const server = createSplitExhibit({dbPath:join(dir,"db"),adminKey:"admin",panelKey:"panel",sensorKey:"sensor",publicUrl:"https://example.com/category/1"});
+  server.listen(0,"127.0.0.1"); await once(server,"listening");
+  const request = (path,key,payload) => fetch("http://127.0.0.1:"+server.address().port+"/api/exhibit/"+path,{
+    method:payload ? "POST":"GET",headers:{authorization:"Bearer "+key,"content-type":"application/json"},body:JSON.stringify(payload)
+  });
+  try {
+    assert.equal((await request("admin-login","panel",{})).status,401);
+    for(const role of ["panel","admin"]) assert.equal((await request(role+"-login",role,{})).status,200);
+    assert.equal((await request("panel-control","panel",{action:"source",value:"device"})).status,403);
+    assert.equal((await request("control","panel",{action:"source",value:"device"})).status,401);
+    assert.equal((await request("panel-control","panel",{action:"tick"})).status,200);
+    const status=()=>request("status","").then(r=>r.json());
+    assert.equal((await status()).zones.length,6);
+    const windowStart=Math.floor(Date.now()/60000)*60000-60000;
+    for(const receiverId of ids) assert.equal((await request("measurements","sensor",{receiverId,windowStart,durationSec:60,R:2,M:-80,H:0.3})).status,200);
+    for(const source of ["device","simulation"]){
+      assert.equal((await request("control","admin",{action:"source",value:source})).status,200);
+      const s=await status();assert.equal(s.mode,source);assert.ok(s.zones.every(z=>z.latest));
+    }
+    assert.equal((await request("panel-control","panel",{action:"reset"})).status,200);
+    for(let n=0;n<2;n++){
+      const s=await request("admin","admin").then(r=>r.json());
+      assert.equal(s.classified,4);assert.equal(s.adminLogins,1);assert.equal(s.panelViews,1);
+    }
+  } finally {await new Promise(done=>server.close(done));rmSync(dir,{recursive:true,force:true});}
+});

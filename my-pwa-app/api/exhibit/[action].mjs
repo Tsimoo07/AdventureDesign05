@@ -11,7 +11,9 @@ for (const [id, r] of Object.entries(sim)) {
   if (r.space === "kiosk") models[id] = models[r.neighbors[0]];
 }
 const prefix = "bapgil:exhibit:v1:" + (process.env.VERCEL_ENV || "local");
-const keys = ["version","state","public","sessions"].map(s => prefix + ":" + s);
+const sessionKey = prefix + ":sessions";
+const sourceKey = prefix + ":visitorSource";
+const countKeys = ["panelViews", "adminLogins"].map(name => prefix + ":" + name);
 const minute = 60000;
 const publicUrl = "https://adventure-design05.vercel.app/category/1";
 const receivers = s => s.mode === "device" ? config : sim;
@@ -112,38 +114,72 @@ export default async function handler(req,res){
   res.setHeader("cache-control","private, no-store");
   try{
     const action=new URL(req.url,"https://localhost").pathname.split("/").pop();
-    if(!["admin","status","control","measurements","qr"].includes(action))fail(404,"경로 없음");
-    if(req.method!==(action==="control"||action==="measurements"?"POST":"GET"))fail(405,"메서드 오류");
-    if(action!=="status")check(req,action==="measurements"?process.env.EXHIBIT_SENSOR_KEY:process.env.EXHIBIT_ADMIN_KEY);
-    if(action==="qr"){res.setHeader("content-type","image/svg+xml");return res.end(await QRCode.toString(publicUrl,{type:"svg",margin:4}));}
+    const panel = ["panel", "panel-login", "panel-control", "panel-qr"].includes(action);
+    const admin = ["admin", "admin-login", "control", "qr"].includes(action);
+    if(!panel && !admin && !["status","measurements"].includes(action)) fail(404,"경로 없음");
+    const post = ["control","panel-control","admin-login","panel-login","measurements"].includes(action);
+    if(req.method !== (post ? "POST" : "GET")) fail(405,"메서드 오류");
+    if(action !== "status") check(req,panel ? process.env.EXHIBIT_PANEL_KEY : admin ? process.env.EXHIBIT_ADMIN_KEY : process.env.EXHIBIT_SENSOR_KEY);
+    if(action.endsWith("-login")){
+      await redis(["INCR",countKeys[panel ? 0 : 1]]);
+      return res.json({ok:true});
+    }
+    if(action === "qr" || action === "panel-qr"){
+      res.setHeader("content-type","image/svg+xml");
+      return res.end(await QRCode.toString(publicUrl,{type:"svg",margin:4}));
+    }
     let data=req.body;
-    if(req.method==="POST"){
+    if(post){
       if(typeof data==="string"){try{data=JSON.parse(data);}catch{fail(400,"JSON 오류");}}
       if(!data||typeof data!=="object"||Array.isArray(data))fail(400,"JSON 객체 필요");
     }
+    // Import the previous single stream once, preserving its source and counters.
+    let source = await redis(["GET",sourceKey]);
+    if(!source){
+      const saved = await redis(["GET",prefix+":state"]);
+      const previous = saved && JSON.parse(saved).mode === "device" ? "device" : "simulation";
+      const migrate = `local current=redis.call('get',KEYS[1])
+if current then return current end
+for i=2,4 do local value=redis.call('get',KEYS[i]); if value then redis.call('set',KEYS[i+3],value) end end
+redis.call('set',KEYS[1],ARGV[1]);return ARGV[1]`;
+      const names = ["version","state","public"];
+      source = await redis(["EVAL",migrate,7,sourceKey,...names.map(n=>prefix+":"+n),...names.map(n=>prefix+":"+previous+":"+n),previous]);
+    }
+    if(action === "control" && data.action === "source"){
+      if(!["device","simulation"].includes(data.value)) fail(422,"표시 대상 오류");
+      await redis(["SET",sourceKey,data.value]);
+      return res.json({ok:true});
+    }
+    if(action === "control" && data.action !== "k") fail(403,"실측 설정만 변경할 수 있습니다");
+    if(action === "panel-control" && !["k","interval","tick","reset","start","stop","bias","offline"].includes(data.action)) fail(403,"시연 설정만 변경할 수 있습니다");
+    const mode = action === "status" ? source : panel ? "simulation" : "device";
+    const keys = ["version","state","public"].map(name => prefix + ":" + mode + ":" + name);
     const now=Date.now();
     const session=req.headers["x-exhibit-session"];
     let sessions=0;
-    if(action==="admin"||(action==="status"&&typeof session==="string"&&/^[\w-]{12,64}$/.test(session)))
-      sessions=await redis(["EVAL",heartbeat,1,keys[3],now,action==="admin"?"":session]);
+    if(admin || panel || (action==="status"&&typeof session==="string"&&/^[\w-]{12,64}$/.test(session)))
+      sessions=await redis(["EVAL",heartbeat,1,sessionKey,now,action==="status"?session:""]);
     if(action==="status"){
       const cached=JSON.parse(await redis(["GET",keys[2]]));
       if(cached&&(!cached.next||cached.next>now)&&now-cached.saved<5000)return res.json({...cached.view,serverTime:now});
     }
     for(let attempt=0;attempt<6;attempt++){
       const [version,raw]=await redis(["MGET",keys[0],keys[1]]);
-      let s=raw?JSON.parse(raw):initial(now),changed=!raw;
+      let s=raw?JSON.parse(raw):{...initial(now),mode},changed=!raw;
       // Request-driven catch-up while a viewer or monitor is present. After a
       // long idle period resume the scenario instead of flooding the datastore.
       for(let i=0;s.running&&s.next<=now&&i<8;i++){
         const at=s.next<now-8*s.interval*1000?now:s.next;tick(s,at);changed=true;
       }
-      if(action==="control"){s=control(s,data,now);changed=true;}
+      if(action==="control" || action==="panel-control"){s=control(s,data,now);changed=true;}
       if(action==="measurements"){if(s.mode!=="device")fail(409,"실측 모드에서 수신 가능");ingest(s,[data],now);changed=true;}
       const view=snapshot(s,now,false);
       if(changed && !await redis(["EVAL",commit,3,...keys.slice(0,3),version||"0",JSON.stringify(s),JSON.stringify({saved:now,next:s.next,view})]))continue;
       if(action==="status")return res.json(view);
-      if(action==="admin")return res.json({...snapshot(s,now,true),sessions});
+      if(action==="admin" || action==="panel"){
+        const counts = admin ? await redis(["MGET",...countKeys]) : [];
+        return res.json({...snapshot(s,now,true),sessions,source,...(admin && {panelViews:Number(counts[0]),adminLogins:Number(counts[1])})});
+      }
       return res.json({ok:true,accepted:true});
     }
     fail(503,"동시 갱신 중 · 다시 시도하세요");

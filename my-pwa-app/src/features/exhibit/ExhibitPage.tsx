@@ -63,6 +63,9 @@ type Status = {
   classified: number;
   lastReceived: number;
   sessions: number;
+  source: string;
+  panelViews: number;
+  adminLogins: number;
   publicUrl: string;
   offline: Record<string, boolean>;
   bias: Record<string, number>;
@@ -91,7 +94,10 @@ const fmt = (v: number) => Number(v.toFixed(3)).toString();
 const list = (v: number[]) => v.map(fmt).join(" / ");
 
 
-export default function ExhibitPage() {
+export default function ExhibitPage({panel = false}: {panel?: boolean}) {
+  const title = panel ? "시연 패널" : "운영 관리자";
+  const endpoint = "/api/exhibit/";
+  const controls = endpoint + (panel ? "panel-control" : "control");
   const [key, setKey] = useState(""),
     [input, setInput] = useState("");
   const [data, setData] = useState<Status | null>(null),
@@ -116,7 +122,7 @@ export default function ExhibitPage() {
     async function poll() {
       try {
         const headers = {authorization:"Bearer "+key};
-        const r = await fetch("/api/exhibit/admin", {
+        const r = await fetch(endpoint + (panel ? "panel" : "admin"), {
           headers,
           signal: abort.signal,
           cache: "no-store",
@@ -144,12 +150,12 @@ export default function ExhibitPage() {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [key, revision]);
+  }, [key, revision, panel]);
   useEffect(() => {
     if (!key || !data?.publicUrl) return;
     let active = true,
       url = "";
-    fetch("/api/exhibit/qr", { headers: { authorization: "Bearer " + key } })
+    fetch(endpoint + (panel ? "panel-qr" : "qr"), { headers: { authorization: "Bearer " + key } })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const blob = await r.blob();
@@ -165,12 +171,12 @@ export default function ExhibitPage() {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [key, data?.publicUrl]);
+  }, [key, data?.publicUrl, panel]);
   async function control(action: string, value?: unknown, id?: string) {
     work(true);
     setActionError("");
     try {
-      const r = await fetch("/api/exhibit/control", {
+      const r = await fetch(controls, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -180,7 +186,7 @@ export default function ExhibitPage() {
       });
       if (!r.ok) throw Error((await r.json()).error);
       if (action === "bias") {
-        const tick = await fetch("/api/exhibit/control", {
+        const tick = await fetch(controls, {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -201,17 +207,29 @@ export default function ExhibitPage() {
   if (!key)
     return (
       <section className="exhibit">
-        <h1>밥길 전시 관제</h1>
+        <h1>밥길 {title}</h1>
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            setKey(input);
-            setInput("");
+            if (working) return;
+            work(true);
             setActionError("");
+            try {
+              const response = await fetch(endpoint + (panel ? "panel-login" : "admin-login"), {
+                method: "POST", headers: {authorization: "Bearer " + input.trim()}
+              });
+              if (!response.ok) throw Error(response.status === 401 ? title + " 키를 확인하세요." : "서버 연결을 확인하세요.");
+              setKey(input.trim());
+              setInput("");
+            } catch (error) {
+              setActionError(error instanceof Error ? error.message : "로그인 실패");
+            } finally {
+              work(false);
+            }
           }}
         >
           <label>
-            관리자 키
+            {title} 키
             <input
               type="password"
               required
@@ -220,7 +238,7 @@ export default function ExhibitPage() {
               onChange={(e) => setInput(e.target.value)}
             />
           </label>
-          <button>관제 패널 열기</button>
+          <button disabled={working}>{title} 열기</button>
         </form>
         {actionError && <p role="alert">{actionError}</p>}
       </section>
@@ -238,7 +256,7 @@ export default function ExhibitPage() {
               : "전시"}
         </span>
         <h1>
-          AI Classification Monitor
+          {title} · AI Classification Monitor
         </h1>
         <button className="monitor-access" onClick={()=>access.current?.showModal()}>QR · 로그</button>
         <button className="monitor-exit" onClick={()=>setKey("")}>관제 닫기</button>
@@ -333,6 +351,7 @@ export default function ExhibitPage() {
                     " / " +
                     data.zones.length,
                   "관람 세션": data.sessions,
+                  ...(!panel && {"패널 열람 수":data.panelViews, "관리자 로그인 횟수":data.adminLogins}),
                   "참조 벡터": data.referenceSize,
                   "수신 / 분류": data.received + " / " + data.classified,
                   "마지막 수신": when(data.lastReceived),
@@ -361,25 +380,14 @@ export default function ExhibitPage() {
               </dl>
             </article>
             <article className="monitor-controls">
-              <h2>시연 제어</h2>
+              <h2>{panel ? "시연 제어" : "실측 관리"}</h2>
               <fieldset disabled={working}>
-                <label>
-                  입력 모드
-                  <select
-                    value={data.mode}
-                    onChange={(e) => {
-                      if (
-                        window.confirm(
-                          "새 회차를 시작할까요? 이전 측정은 DB에 보존됩니다.",
-                        )
-                      )
-                        void control("mode", e.target.value);
-                    }}
-                  >
-                    <option value="simulation">시뮬레이션</option>
-                    <option value="device">실제 ESP32</option>
+                {!panel && <label>관람객 화면에 표시할 데이터
+                  <select value={data.source} onChange={e=>control("source",e.target.value)}>
+                    <option value="simulation">시연 데이터</option>
+                    <option value="device">ESP32 실측</option>
                   </select>
-                </label>
+                </label>}
                 <label>
                   최근접 이웃 k
                   <select
@@ -418,14 +426,14 @@ export default function ExhibitPage() {
                     </div>
                   </>
                 )}
-                <button
+                {panel && <button
                   onClick={() => {
                     if (window.confirm("현재 회차를 마치고 초기화할까요?"))
                       void control("reset");
                   }}
                 >
                   새 회차로 초기화
-                </button>
+                </button>}
               </fieldset>
             </article>
             <article className="monitor-analysis">

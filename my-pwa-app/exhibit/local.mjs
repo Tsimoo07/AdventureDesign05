@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createExhibit } from "./server.mjs";
+import { createSplitExhibit } from "./server.mjs";
 
 const file = (name) =>
   fileURLToPath(new URL("./data/" + name, import.meta.url));
@@ -18,8 +18,9 @@ function localKey(name) {
 }
 const port = Number(process.env.PORT || 4180);
 const base = "http://127.0.0.1:" + port;
-createExhibit({
+createSplitExhibit({
   dbPath: file("rehearsal.sqlite"),
+  panelKey: localKey("local-panel"),
   adminKey: localKey("local-admin"),
   sensorKey: localKey("local-sensor"),
   publicUrl: base + "/category/1",

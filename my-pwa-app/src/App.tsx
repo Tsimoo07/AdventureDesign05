@@ -38,7 +38,7 @@ function AppContent() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  const isEntryPage = pathname === "/" || pathname === "/login" || pathname === "/admin";
+  const isEntryPage = pathname === "/" || pathname === "/login" || pathname === "/admin" || pathname === "/panel";
   const activeTab =
     pathname.startsWith("/category") || pathname.startsWith("/food")
       ? 2
@@ -60,6 +60,7 @@ function AppContent() {
             <Route path="/" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/exhibit" element={<Navigate to="/category/1" replace />} />
+            <Route path="/panel" element={<Suspense fallback={<p>시연 패널 로딩 중…</p>}><ExhibitPage panel /></Suspense>} />
             <Route path="/admin" element={<Suspense fallback={<p>관제 화면 로딩 중…</p>}><ExhibitPage /></Suspense>} />
             <Route path="/home" element={<DashboardPage />} />
             <Route path="/search" element={<HomePage />} />
