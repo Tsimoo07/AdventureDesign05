@@ -176,7 +176,7 @@ redis.call('set',KEYS[1],ARGV[1]);return ARGV[1]`;
       const view=snapshot(s,now,false);
       if(changed && !await redis(["EVAL",commit,3,...keys.slice(0,3),version||"0",JSON.stringify(s),JSON.stringify({saved:now,next:s.next,view})]))continue;
       if(action==="status")return res.json(view);
-      if(action==="panel")return res.json({...view,publicUrl});
+      if(action==="panel")return res.json({...view,publicUrl,zones:snapshot(s,now,true).zones});
       if(action==="admin" || action==="admin-simulation"){
         const counts = admin ? await redis(["MGET",...countKeys]) : [];
         return res.json({...snapshot(s,now,true),sessions,source,...(admin && {panelViews:Number(counts[0]),adminLogins:Number(counts[1])})});

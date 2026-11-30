@@ -416,7 +416,7 @@ export function createExhibit({
             return json({ok:true});
           }
           if(role === "panel" && path === base && req.method === "GET")
-            return json({...snapshot(get(),false),publicUrl});
+            return json({...snapshot(get(),false),zones:snapshot(get(),true).zones,publicUrl});
           if((path === base || path === "/api/exhibit/admin-simulation") && req.method === "GET"){
             const stats = meta.prepare("SELECT source,panelViews,adminLogins FROM access").get();
             return json({...snapshot(get(),true),...stats});

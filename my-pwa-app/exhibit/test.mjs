@@ -216,7 +216,10 @@ test("separate panel, device and visitor permissions and counters", async () => 
     assert.equal((await request("simulation-control","panel",{action:"reset"})).status,401);
     assert.equal((await request("admin-simulation","panel")).status,401);
     assert.equal((await request("admin-simulation","admin").then(r=>r.json())).classified,6);
-    assert.equal((await request("panel","panel").then(r=>r.json())).zones[0].raw,undefined);
+    const serving=(await request("panel","panel").then(r=>r.json())).zones.find(z=>z.id==="1-serving");
+    assert.equal(serving.raw.receiverId,"1-serving");
+    assert.equal(serving.result.nearest.length,5);
+    assert.equal(serving.history.length,1);
     const status=()=>request("status","").then(r=>r.json());
     assert.equal((await status()).zones.length,6);
     const windowStart=Math.floor(Date.now()/60000)*60000-60000;

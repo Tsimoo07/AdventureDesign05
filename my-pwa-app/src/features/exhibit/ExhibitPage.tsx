@@ -526,7 +526,6 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
                 </p>
               ))}
             </div>}</dialog>
-            {!panel && <>
             <KnnView key={zone.id} zone={zone} />
             <article className="monitor-pipeline">
               <h2>{name(zone)} 분류 과정</h2>
@@ -538,7 +537,6 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
                 {zone.result ? <Analysis key={zone.id} zone={zone}/> : <p>같은 구간의 인접 측정값이 모이면 ΔH, 표준화 값, 이웃 거리가 표시됩니다.</p>}
               </div>
             </article>
-            </>}
           </>
         )}
     </section>
