@@ -407,20 +407,23 @@ export function createExhibit({
             sessions.set(session, now());
           return json(snapshot(get(), false));
         }
-        if (!secretMatches(token, role === "panel" ? panelKey : adminKey)) fail(401,"인증 필요");
+        const simulationAdmin = role === "panel" && ["/api/exhibit/admin-simulation","/api/exhibit/simulation-control"].includes(path);
+        if (!secretMatches(token, role === "panel" && !simulationAdmin ? panelKey : adminKey)) fail(401,"인증 필요");
         if(role){
           const base = "/api/exhibit/" + role;
           if(path === base+"-login" && req.method === "POST"){
             meta.exec(role === "panel" ? "UPDATE access SET panelViews=panelViews+1" : "UPDATE access SET adminLogins=adminLogins+1");
             return json({ok:true});
           }
-          if(path === base && req.method === "GET"){
+          if(role === "panel" && path === base && req.method === "GET")
+            return json({...snapshot(get(),false),publicUrl});
+          if((path === base || path === "/api/exhibit/admin-simulation") && req.method === "GET"){
             const stats = meta.prepare("SELECT source,panelViews,adminLogins FROM access").get();
-            return json({...snapshot(get(),true),...(role === "admin" ? stats : {source:stats.source})});
+            return json({...snapshot(get(),true),...stats});
           }
           if(role === "panel"){
             if(path === base+"-qr") path="/api/exhibit/qr";
-            else if(path === base+"-control") path="/api/exhibit/control";
+            else if(simulationAdmin && path === "/api/exhibit/simulation-control") path="/api/exhibit/control";
             else fail(404,"경로 없음");
           }
         }

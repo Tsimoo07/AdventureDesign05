@@ -210,9 +210,13 @@ test("separate panel, device and visitor permissions and counters", async () => 
   try {
     assert.equal((await request("admin-login","panel",{})).status,401);
     for(const role of ["panel","admin"]) assert.equal((await request(role+"-login",role,{})).status,200);
-    assert.equal((await request("panel-control","panel",{action:"source",value:"device"})).status,403);
+    assert.equal((await request("panel-control","panel",{action:"tick"})).status,404);
     assert.equal((await request("control","panel",{action:"source",value:"device"})).status,401);
-    assert.equal((await request("panel-control","panel",{action:"tick"})).status,200);
+    assert.equal((await request("simulation-control","admin",{action:"tick"})).status,200);
+    assert.equal((await request("simulation-control","panel",{action:"reset"})).status,401);
+    assert.equal((await request("admin-simulation","panel")).status,401);
+    assert.equal((await request("admin-simulation","admin").then(r=>r.json())).classified,6);
+    assert.equal((await request("panel","panel").then(r=>r.json())).zones[0].raw,undefined);
     const status=()=>request("status","").then(r=>r.json());
     assert.equal((await status()).zones.length,6);
     const windowStart=Math.floor(Date.now()/60000)*60000-60000;
@@ -221,7 +225,7 @@ test("separate panel, device and visitor permissions and counters", async () => 
       assert.equal((await request("control","admin",{action:"source",value:source})).status,200);
       const s=await status();assert.equal(s.mode,source);assert.ok(s.zones.every(z=>z.latest));
     }
-    assert.equal((await request("panel-control","panel",{action:"reset"})).status,200);
+    assert.equal((await request("simulation-control","admin",{action:"reset"})).status,200);
     for(let n=0;n<2;n++){
       const s=await request("admin","admin").then(r=>r.json());
       assert.equal(s.classified,4);assert.equal(s.adminLogins,1);assert.equal(s.panelViews,1);

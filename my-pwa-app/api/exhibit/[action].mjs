@@ -114,10 +114,10 @@ export default async function handler(req,res){
   res.setHeader("cache-control","private, no-store");
   try{
     const action=new URL(req.url,"https://localhost").pathname.split("/").pop();
-    const panel = ["panel", "panel-login", "panel-control", "panel-qr"].includes(action);
-    const admin = ["admin", "admin-login", "control", "qr"].includes(action);
+    const panel = ["panel", "panel-login", "panel-qr"].includes(action);
+    const admin = ["admin", "admin-simulation", "simulation-control", "admin-login", "control", "qr"].includes(action);
     if(!panel && !admin && !["status","measurements"].includes(action)) fail(404,"경로 없음");
-    const post = ["control","panel-control","admin-login","panel-login","measurements"].includes(action);
+    const post = ["control","simulation-control","admin-login","panel-login","measurements"].includes(action);
     if(req.method !== (post ? "POST" : "GET")) fail(405,"메서드 오류");
     if(action !== "status") check(req,panel ? process.env.EXHIBIT_PANEL_KEY : admin ? process.env.EXHIBIT_ADMIN_KEY : process.env.EXHIBIT_SENSOR_KEY);
     if(action.endsWith("-login")){
@@ -151,8 +151,8 @@ redis.call('set',KEYS[1],ARGV[1]);return ARGV[1]`;
       return res.json({ok:true});
     }
     if(action === "control" && data.action !== "k") fail(403,"실측 설정만 변경할 수 있습니다");
-    if(action === "panel-control" && !["k","interval","tick","reset","start","stop","bias","offline"].includes(data.action)) fail(403,"시연 설정만 변경할 수 있습니다");
-    const mode = action === "status" ? source : panel ? "simulation" : "device";
+    if(action === "simulation-control" && !["k","interval","tick","reset","start","stop","bias","offline"].includes(data.action)) fail(403,"시연 설정만 변경할 수 있습니다");
+    const mode = action === "status" ? source : (panel || action === "admin-simulation" || action === "simulation-control") ? "simulation" : "device";
     const keys = ["version","state","public"].map(name => prefix + ":" + mode + ":" + name);
     const now=Date.now();
     const session=req.headers["x-exhibit-session"];
@@ -171,12 +171,13 @@ redis.call('set',KEYS[1],ARGV[1]);return ARGV[1]`;
       for(let i=0;s.running&&s.next<=now&&i<8;i++){
         const at=s.next<now-8*s.interval*1000?now:s.next;tick(s,at);changed=true;
       }
-      if(action==="control" || action==="panel-control"){s=control(s,data,now);changed=true;}
+      if(action==="control" || action==="simulation-control"){s=control(s,data,now);changed=true;}
       if(action==="measurements"){if(s.mode!=="device")fail(409,"실측 모드에서 수신 가능");ingest(s,[data],now);changed=true;}
       const view=snapshot(s,now,false);
       if(changed && !await redis(["EVAL",commit,3,...keys.slice(0,3),version||"0",JSON.stringify(s),JSON.stringify({saved:now,next:s.next,view})]))continue;
       if(action==="status")return res.json(view);
-      if(action==="admin" || action==="panel"){
+      if(action==="panel")return res.json({...view,publicUrl});
+      if(action==="admin" || action==="admin-simulation"){
         const counts = admin ? await redis(["MGET",...countKeys]) : [];
         return res.json({...snapshot(s,now,true),sessions,source,...(admin && {panelViews:Number(counts[0]),adminLogins:Number(counts[1])})});
       }

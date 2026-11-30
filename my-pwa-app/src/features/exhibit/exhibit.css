@@ -187,3 +187,7 @@ main.entry-main:has(.exhibit) {
 @media(min-width:960px) {
   .pipeline-columns { grid-template-columns:minmax(0,.85fr) minmax(0,1.2fr) minmax(0,1fr); }
 }
+@media(min-width:960px) {
+  .monitor.presentation { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .monitor.presentation .monitor-hall { grid-row:auto; }
+}

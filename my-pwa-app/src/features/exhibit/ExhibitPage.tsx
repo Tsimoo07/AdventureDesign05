@@ -97,7 +97,8 @@ const list = (v: number[]) => v.map(fmt).join(" / ");
 export default function ExhibitPage({panel = false}: {panel?: boolean}) {
   const title = panel ? "시연 패널" : "운영 관리자";
   const endpoint = "/api/exhibit/";
-  const controls = endpoint + (panel ? "panel-control" : "control");
+  const [stream, setStream] = useState("simulation");
+  const controls = endpoint + (stream === "simulation" ? "simulation-control" : "control");
   const [key, setKey] = useState(""),
     [input, setInput] = useState("");
   const [data, setData] = useState<Status | null>(null),
@@ -122,7 +123,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
     async function poll() {
       try {
         const headers = {authorization:"Bearer "+key};
-        const r = await fetch(endpoint + (panel ? "panel" : "admin"), {
+        const r = await fetch(endpoint + (panel ? "panel" : stream === "simulation" ? "admin-simulation" : "admin"), {
           headers,
           signal: abort.signal,
           cache: "no-store",
@@ -150,7 +151,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [key, revision, panel]);
+  }, [key, revision, panel, stream]);
   useEffect(() => {
     if (!key || !data?.publicUrl) return;
     let active = true,
@@ -176,7 +177,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
     work(true);
     setActionError("");
     try {
-      const r = await fetch(controls, {
+      const r = await fetch(action === "source" ? endpoint + "control" : controls, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -245,7 +246,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
     );
   const zone = data?.zones.find((z) => z.id === zoneId) ?? data?.zones[0];
   return (
-    <section className="exhibit monitor">
+    <section className={panel ? "exhibit monitor presentation" : "exhibit monitor"}>
       <header>
         <span>
           밥길 ·{" "}
@@ -258,7 +259,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
         <h1>
           {title} · AI Classification Monitor
         </h1>
-        <button className="monitor-access" onClick={()=>access.current?.showModal()}>QR · 로그</button>
+        <button className="monitor-access" onClick={()=>access.current?.showModal()}>{panel ? "관람객 QR" : "QR · 로그"}</button>
         <button className="monitor-exit" onClick={()=>setKey("")}>관제 닫기</button>
         {data && (
           <p>
@@ -341,6 +342,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
               </article>
             );
           })}
+            {!panel && <>
             <article className="monitor-stats">
               <h2>시스템 현황</h2>
               <dl>
@@ -380,7 +382,15 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
               </dl>
             </article>
             <article className="monitor-controls">
-              <h2>{panel ? "시연 제어" : "실측 관리"}</h2>
+              <h2>{stream === "simulation" ? "시연 제어" : "실측 관리"}</h2>
+              <label>관리할 데이터
+                <select value={stream} disabled={working} onChange={e=>{
+                  setData(null); select(null); setActionError(""); setStream(e.target.value);
+                }}>
+                  <option value="simulation">시연 데이터</option>
+                  <option value="device">ESP32 실측</option>
+                </select>
+              </label>
               <fieldset disabled={working}>
                 {!panel && <label>관람객 화면에 표시할 데이터
                   <select value={data.source} onChange={e=>control("source",e.target.value)}>
@@ -426,7 +436,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
                     </div>
                   </>
                 )}
-                {panel && <button
+                {data.mode === "simulation" && <button
                   onClick={() => {
                     if (window.confirm("현재 회차를 마치고 초기화할까요?"))
                       void control("reset");
@@ -493,6 +503,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
               {zone.result && <p className="monitor-votes"><strong style={{color:colors[zone.result.label]}}>{zone.result.label}</strong> · {labels.map(l=>l+" "+zone.result!.votes[l]+"표").join(" / ")}</p>}
 
             </article>
+            </>}
             <dialog ref={access} className="monitor-detail"><button onClick={()=>access.current?.close()}>닫기</button>            <div className="monitor-qr">
               <h2>관람객 접속</h2>
               {qr && (
@@ -507,14 +518,15 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
                 <a href={data.publicUrl}>{data.publicUrl}</a>
               </p>
             </div>
-            <div className="monitor-logs">
+            {!panel && <div className="monitor-logs">
               <h2>수신·오류 로그</h2>
               {data.logs.map((l, i) => (
                 <p key={i}>
                   {when(l.at)} · {l.msg}
                 </p>
               ))}
-            </div></dialog>
+            </div>}</dialog>
+            {!panel && <>
             <KnnView key={zone.id} zone={zone} />
             <article className="monitor-pipeline">
               <h2>{name(zone)} 분류 과정</h2>
@@ -526,7 +538,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
                 {zone.result ? <Analysis key={zone.id} zone={zone}/> : <p>같은 구간의 인접 측정값이 모이면 ΔH, 표준화 값, 이웃 거리가 표시됩니다.</p>}
               </div>
             </article>
-
+            </>}
           </>
         )}
     </section>
