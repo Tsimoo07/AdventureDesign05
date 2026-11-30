@@ -1,19 +1,17 @@
-import type { StatusData } from "../features/status/types";
 import {
-  zoneLabels,
   zoneSymbol,
-  zoneLevel,
+  zoneName,
   type FloorPlanDef,
 } from "../features/status/zones";
 
 export function FloorPlan({
   plan,
-  items,
+  entries,
   selected,
   onSelect,
 }: {
   plan: FloorPlanDef;
-  items: StatusData[];
+  entries: { id: string; symbol: string; label: string; level: string; statusLabel: string; availability: {open: boolean | null} }[];
   selected: string | null;
   onSelect: (id: string | null) => void;
 }) {
@@ -26,28 +24,27 @@ export function FloorPlan({
     >
       {plan.corridor && <div className="floor-corridor" aria-label="공용 통로" />}
       {plan.zones.map((zone) => {
-        const item = items.find((item) => (item.zoneId ?? item.id) === zone.id);
-        const kiosk = plan.id === "2" && zone.id === "6";
-        const key = item?.id ?? zone.id;
-        const level = zoneLevel(item);
+        const symbol = zoneSymbol(plan.id, zone.id);
+        const entry = entries.find(entry => entry.symbol === symbol);
+        const key = entry?.id ?? zone.id;
         return (
           <button
             key={zone.id}
-            className={`floor-zone floor-zone-${zone.id} ${level}`}
+            className={`floor-zone floor-zone-${zone.id} ${entry?.level ?? "unknown"}`}
+            data-resting={entry?.availability.open === false}
             style={{
               left: `${(zone.x / plan.width) * 100}%`,
               top: `${(zone.y / plan.height) * 100}%`,
               width: `${(zone.w / plan.width) * 100}%`,
               height: `${(zone.h / plan.height) * 100}%`,
             }}
-            disabled={!item && !kiosk}
-            aria-label={`${zoneSymbol(plan.id, zone.id)} ${kiosk ? "키오스크" : item?.label ?? "미연결 구역"} · ${zoneLabels[level]}`}
+            aria-label={`${symbol} ${entry?.label ?? zoneName(symbol, plan.id)} · ${entry?.statusLabel ?? "정보 없음"}`}
             aria-pressed={selected === key}
             onClick={() =>
               onSelect(selected === key ? null : key)
             }
           >
-            {zoneSymbol(plan.id, zone.id)}
+            {symbol}
           </button>
         );
       })}

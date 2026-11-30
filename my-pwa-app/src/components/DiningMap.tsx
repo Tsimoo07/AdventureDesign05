@@ -1,3 +1,4 @@
+import { diningHours } from "../features/diningHours";
 import { savedCongestionThresholds } from "../features/status/sensitivity";
 import { mealOptions } from "../features/mealOptions";
 import { hallId, type MealData } from "./HallMenus";
@@ -19,16 +20,18 @@ const halls = [
 
 function CurrentMeal({data, id}: {data: MealData; id: string}) {
   const {menu, error, clock} = data;
+  const {period} = diningHours(id, clock.now);
+  if (!period) return null;
   if (error) return <p>식단을 불러오지 못했어요.</p>;
   if (!menu) return <p>식단을 불러오는 중…</p>;
   const hall = menu.halls.find(h => hallId(h.name) === id);
-  const lines = hall?.meals.find(m => m.period === clock.period)?.lines ?? [];
-  if (menu.date !== clock.date) return <p>등록된 {clock.period} 메뉴가 없어요.</p>;
+  const lines = hall?.meals.find(m => m.period === period)?.lines ?? [];
+  if (menu.date !== clock.date) return <p>등록된 {period} 메뉴가 없어요.</p>;
   if (!lines.length && hall?.link) return <p><a href={hall.link} target="_blank" rel="noreferrer">공식 메뉴·가격 확인 ↗</a></p>;
   const options = mealOptions(lines);
   return <>{options.length ? options.map((option, i) => <p key={i}>
     {option.dishes[0] || option.title}{option.price && <strong> · {option.price}</strong>}
-  </p>) : <p>등록된 {clock.period} 메뉴가 없어요.</p>}</>;
+  </p>) : <p>등록된 {period} 메뉴가 없어요.</p>}</>;
 }
 
 export function DiningMap({places, failed, meals}: {meals: MealData; places: Category[]; failed: boolean}) {
@@ -51,7 +54,7 @@ export function DiningMap({places, failed, meals}: {meals: MealData; places: Cat
     </div>
     <div className="dining-map-info">
       <strong>제{selected}학생회관</strong>
-      <div className="dining-lunch" aria-live="polite"><small>오늘 {meals.clock.period}</small><CurrentMeal data={meals} id={selected} /></div>
+      <div className="dining-lunch" aria-live="polite"><small>{diningHours(selected, meals.clock.now).label}</small><CurrentMeal data={meals} id={selected} /></div>
       {level && <HallBadge level={level} />}
       <small>{level && place ? observationNote(place, failed) : "아직 혼잡도 측정 전이에요."}</small>
       {(place || Number(selected) <= 2) && <Link to={`/category/${selected}`}>{level ? "구역별 혼잡도" : "구역 배치 보기"}</Link>}

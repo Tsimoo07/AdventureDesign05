@@ -1,8 +1,11 @@
+import { lazy, Suspense } from "react";
+const ExhibitPage = lazy(() => import("./features/exhibit/ExhibitPage"));
 import WelcomePage from "./pages/WelcomePage";
 import LoginPage from "./pages/LoginPage";
 import { isEvaluation } from "./evaluation";
 import {
   BrowserRouter,
+  Navigate,
   Route,
   Routes,
   Link,
@@ -35,7 +38,7 @@ function AppContent() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  const isEntryPage = pathname === "/" || pathname === "/login";
+  const isEntryPage = pathname === "/" || pathname === "/login" || pathname === "/admin";
   const activeTab =
     pathname.startsWith("/category") || pathname.startsWith("/food")
       ? 2
@@ -56,6 +59,8 @@ function AppContent() {
           <Routes>
             <Route path="/" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/exhibit" element={<Navigate to="/category/1" replace />} />
+            <Route path="/admin" element={<Suspense fallback={<p>관제 화면 로딩 중…</p>}><ExhibitPage /></Suspense>} />
             <Route path="/home" element={<DashboardPage />} />
             <Route path="/search" element={<HomePage />} />
             <Route path="/category/:id" element={<CategoryPage />} />

@@ -68,23 +68,37 @@ const zoneSymbols: Record<string, Record<string, string>> = {
   "1": { "0": "99", "1": "K", "2": "1", "3": "2", "4": "A", "5": "B", "6": "C", "7": "GS", "8": "3", "9": "4" },
   "2": { "0": "99", "1": "A", "2": "B", "3": "1", "4": "2", "5": "GS","6": "K" },
 };
+const hallOneCounters: Record<string, string> = { A: "라면·양식", B: "스낵·한식·일식", C: "중식" };
+
 // Display-only entries stay separate from measurements and the hall average.
 export function zoneEntries(hall: string, items: StatusData[]) {
-  const defaults = hall === "2" ? [{ id: "6", label: "키오스크", symbol: "K" }]
-    : hall === "3" || hall === "4" ? [
+  const defaults = hall === "3" || hall === "4" ? [
       { id: "serving", label: "배식 구역", symbol: "A" },
       { id: "dining", label: "식사 구역", symbol: "1" },
     ] : [];
+  for (const [id, symbol] of Object.entries(zoneSymbols[hall] ?? {})) {
+    defaults.push({id, symbol, label: zoneName(symbol, hall)});
+  }
   const entries = items.map(item => {
     const zone = item.zoneId ?? item.id;
     const known = defaults.find(d => d.id === zone || d.label.replace(/\s/g, "") === item.label.replace(/\s/g, ""));
-    return { id: item.id, label: known?.label ?? item.label, symbol: known?.symbol ?? zoneSymbol(hall, zone), item };
+    const symbol = known?.symbol ?? zoneSymbol(hall, zone);
+    const counter = hall === "1" ? hallOneCounters[symbol] : undefined;
+    return { id: item.id, label: counter ?? (known?.symbol === "K" ? known.label : item.label), symbol, item };
   });
-  const missing = defaults.filter(d => !entries.some(entry => entry.label === d.label));
+  const missing = defaults.filter(d => !entries.some(entry => (entry.item.zoneId ?? entry.id) === d.id || entry.symbol === d.symbol));
   return [...entries, ...missing.map(d => ({...d, item: undefined}))].sort((a, b) => {
     const rank = (symbol: string) => displayOrder.includes(symbol) ? displayOrder.indexOf(symbol) : displayOrder.length;
     return rank(a.symbol) - rank(b.symbol);
   });
+}
+
+export function zoneName(symbol: string, hall: string) {
+  if (hall === "1" && hallOneCounters[symbol]) return hallOneCounters[symbol];
+  if (symbol === "K") return "키오스크";
+  if (symbol === "99") return "99카페";
+  if (symbol === "GS") return "GS25";
+  return /^\d+$/.test(symbol) ? "식사구역 " + symbol : "배식구 " + symbol;
 }
 
 export function zoneSymbol(hall: string, zone: string) {

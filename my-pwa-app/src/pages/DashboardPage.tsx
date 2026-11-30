@@ -1,8 +1,8 @@
+import { diningHours } from "../features/diningHours";
 import { savedCongestionThresholds } from "../features/status/sensitivity";
 import { ZONE_FAVORITES_KEY, zoneKey } from "../features/status/favorites";
 import { HallBadge } from "../components/HallBadge";
 import { congestionSummary } from "../features/status/zones";
-import { observationNote } from "../features/status/observation";
 import { useEffect, useState } from "react";
 import { useHallMenus } from "../components/HallMenus";
 import { mealOptions } from "../features/mealOptions";
@@ -56,8 +56,12 @@ export default function DashboardPage() {
   const next = todayLessons.find(lesson => lesson.end > hour);
   const inClass = !!next && next.start <= hour;
   const published = meals.menu?.date === meals.clock.date ? meals.menu.halls : [];
+  const service = ["1", "2", "3", "4"].map(id => diningHours(id, meals.clock.now));
+  const openPeriod = service.find(entry => entry.period)?.period;
   const available = published.flatMap(hall => {
-    const lines = hall.meals.find(meal => meal.period === meals.clock.period)?.lines ?? [];
+    const {period} = diningHours(hall.name.match(/\d+/)?.[0] ?? "", meals.clock.now);
+    if (!period) return [];
+    const lines = hall.meals.find(meal => meal.period === period)?.lines ?? [];
     const option = mealOptions(lines).find(item => item.price || item.dishes.some(d => !/운영\s*안\s*함|미운영|휴무|미등록/.test(d)));
     return option ? [{ hall, option }] : [];
   });
@@ -90,8 +94,8 @@ export default function DashboardPage() {
           <small>내 시간표 보기 ›</small>
         </Link>
         <Link to={dish ? "/food#hall-menu-" + dish.hall.name.match(/\d+/)?.[0] : "/food"}>
-          <span><IconSoup size={18} /> 오늘 {meals.clock.period}</span>
-          <strong>{dish ? dish.option.dishes[0] || dish.option.title : meals.error ? "식단 조회 실패" : !meals.menu ? "불러오는 중…" : "공개 메뉴 없음"}</strong>
+          <span><IconSoup size={18} /> 오늘 {openPeriod ?? "식사"}</span>
+          <strong>{dish ? dish.option.dishes[0] || dish.option.title : !openPeriod ? (service.every(entry => entry.label === service[0].label) ? service[0].label : "현재 배식 시간 외") : meals.error ? "식단 조회 실패" : !meals.menu ? "불러오는 중…" : "공개 메뉴 없음"}</strong>
           <small>{dish ? [dish.hall.name, dish.option.price].filter(Boolean).join(" · ") : "학생회관 식단 보기 ›"}</small>
         </Link>
       </div>
@@ -116,7 +120,7 @@ export default function DashboardPage() {
             </span>
             <span>
               <strong>{place.label}</strong>
-              <small>{observationNote(place, !!error) || "구역별 혼잡도 보기"}</small>
+              <small>{diningHours(place.id, meals.clock.now).label}</small>
             </span>
             <HallBadge level={congestionSummary(place.items, savedCongestionThresholds())} />
             {place.items.some(item => favorites.includes(zoneKey(place.id, item.id))) ? (

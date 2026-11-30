@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
+import foodMenu from "./api/food-menu.ts";
 import transit from "./api/transit.ts";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -6,17 +7,20 @@ import { VitePWA } from "vite-plugin-pwa";
 import { everytime } from "./server/everytime.ts";
 
 export default defineConfig({
+  server: { proxy: { "/api/exhibit": "http://127.0.0.1:4180" } },
   plugins: [
     react(),
     {
       name: "everytime-import",
       configureServer(server) {
         const key = loadEnv(server.config.mode, process.cwd(), "KAKAO_REST_API_KEY").KAKAO_REST_API_KEY;
+        server.middlewares.use("/api/food-menu", (req, res) => { void foodMenu(req, res); });
         server.middlewares.use("/api/transit", (req,res) => { void transit(req,res,key); });
         server.middlewares.use(everytime);
       },
       configurePreviewServer(server) {
         const key = loadEnv(server.config.mode, process.cwd(), "KAKAO_REST_API_KEY").KAKAO_REST_API_KEY;
+        server.middlewares.use("/api/food-menu", (req, res) => { void foodMenu(req, res); });
         server.middlewares.use("/api/transit", (req,res) => { void transit(req,res,key); });
         server.middlewares.use(everytime);
       },

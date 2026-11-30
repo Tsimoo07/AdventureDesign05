@@ -13,13 +13,15 @@
 #include <nimble/hci_common.h>
 #include <stdlib.h>
 #include <sys/time.h>
-#include "Settings.h"
 
 #if __has_include("Secrets.h")
 #include "Secrets.h"
 #else
 #include "Secrets.example.h"
 #endif
+
+#include "Settings.h"
+#include "ExhibitFeatures.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32C3) || !defined(CONFIG_NIMBLE_ENABLED)
 #error "Build for ESP32C3 Dev Module with Arduino ESP32 3.3.2 / NimBLE."
@@ -177,6 +179,16 @@ int postObservation(const Observation &value) {
   // Only the transmitter task uses this buffer. Keep it off the TLS call stack.
   // Allow 20 bytes per RSSI bucket in each map, including its separator.
   static char json[256 + 2 * RssiCounts{}.size() * 20];
+#ifdef EXHIBIT_RECEIVER_ID
+  if (!value.count) {
+    Serial.println("No BLE reports; median undefined, window skipped.");
+    return 200;
+  }
+  const auto f = exhibitFeatures(value.rssiCounts, MIN_RSSI, value.count, OBSERVATION_SECONDS, EXHIBIT_STRONG_DBM);
+  size_t length = snprintf(json, sizeof json,
+    "{\"receiverId\":\"%s\",\"windowStart\":%lld,\"durationSec\":%d,\"R\":%.6f,\"M\":%.1f,\"H\":%.6f}",
+    EXHIBIT_RECEIVER_ID, (long long)value.start * 1000LL, OBSERVATION_SECONDS, f.rate, f.median, f.strongRatio);
+#else
   size_t length = snprintf(json, sizeof json,
                            "{\"windowStart\":\"%s\",\"durationSec\":%d,\"scanSec\":%lu.%03lu,"
                            "\"count\":%lu,\"configVersion\":%d,\"averageWindowSec\":%d,"
@@ -189,6 +201,7 @@ int postObservation(const Observation &value) {
   length += appendRssiCounts(json + length, sizeof json - length, value.rssiCounts, true);
   memcpy(json + length, "}}", 3);
   length += 2;
+#endif
 
   WiFiClient tcp;
   WiFiClientSecure tls;

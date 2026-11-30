@@ -200,12 +200,9 @@ main {
 }
 .zone-list {
   display: grid;
-  grid-template-rows: repeat(5, 27px);
-  grid-auto-flow: column;
-  grid-template-columns: 1fr 1.25fr;
+  grid-auto-rows: minmax(36px, auto);
   width: 100%;
-  max-width: 280px;
-  column-gap: 10px;
+  column-gap: 12px;
 }
 .zone-list:empty {
   display: none;
@@ -221,7 +218,6 @@ main {
 }
 .zone.selected {
   background: var(--field);
-  outline: 1px solid var(--accent);
 }
 .zone-number {
   min-width: 19px;
@@ -960,9 +956,6 @@ dialog.sheet::backdrop {
 .round:active {
   transform: scale(0.975);
 }
-.zone.selected {
-  box-shadow: 0 0 0 2px #9d85cc25;
-}
 .sheet[open] {
   animation: sheet-arrive 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1038,7 +1031,6 @@ dialog.sheet::backdrop {
   height: 84%;
   border-radius: 0 0 12px 12px;
   background: var(--floor-base);
-  border: 1px solid var(--floor-border);
 }
 .floor-corridor {
   position: absolute;
@@ -1071,7 +1063,8 @@ dialog.sheet::backdrop {
 }
 .floor-zone[aria-pressed="true"] {
   z-index: 1;
-  box-shadow: inset 0 0 0 3px var(--ink);
+  filter: brightness(1.22);
+  transform: scale(.96);
 }
 .floor-zone:disabled {
   opacity: 1;
@@ -1426,11 +1419,20 @@ form select {
   flex-shrink: 0;
 }
 .zone-list {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .zone-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.congestion-panel { container-type: inline-size; gap: 16px; }
+.congestion-panel > .zone-note { align-self: stretch; margin: 0; }
+.zone-operating-note { display: block; margin-top: 4px; color: var(--muted); line-height: 1.5; }
+.zone, .floor-zone { user-select: none; }
+@container (max-width: 340px) {
+  .zone-list { grid-template-columns: 1fr; }
+  .zone { padding: 3px 6px; }
 }
 @media (max-width: 350px) {
   .profile {
@@ -1786,3 +1788,8 @@ button:active { filter: brightness(.94); }
 .home-tiles > a { display: flex; flex-direction: column; align-items: flex-start; }
 .home-tiles span { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: auto; }
 .home-tiles strong { padding-top: 22px; line-height: 1.25; font-size: 19px; overflow-wrap: anywhere; }
+
+.live-floor .floor-zone[data-resting="true"] {
+  background-color: var(--floor-base);
+  color: var(--muted);
+}

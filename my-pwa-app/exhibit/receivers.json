@@ -1,0 +1,6 @@
+{
+  "1-serving": { "hall": 1, "space": "serving", "neighbors": ["1-dining"] },
+  "1-dining": { "hall": 1, "space": "dining", "neighbors": ["1-serving"] },
+  "2-serving": { "hall": 2, "space": "serving", "neighbors": ["2-dining"] },
+  "2-dining": { "hall": 2, "space": "dining", "neighbors": ["2-serving"] }
+}

@@ -54,3 +54,10 @@ Vercel 서버 환경 변수 `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 백엔드에서 `averageRssiCounts`를 필요한 RSSI 구간으로 다시 묶어 5초당 평균을 구할 수 있습니다. Android 앱과 비교할 때는 −55 이상, −56~−65, −66~−75, −76 이하로 합칩니다. 모델 학습 때는 같은 `windowStart`에 팀원이 센 **A·B구역별 실제 인원수**를 해당 분포에 연결합니다. 예를 들어 `A 5명·B 0명`과 `A 0명·B 5명`처럼 총인원은 같고 배치가 다른 상황을 각각 여러 번 측정해 구분 가능한지 검증합니다.
 
 ESP32-C3 빌드와 모의 JSON의 웹 API 수신을 확인했습니다. 팀원 보드로 무선 전송을 검증한 뒤 실측 데이터를 모읍니다.
+
+60초 전시 모드는 [전시 서버와 ESP32 연동 규격](../../my-pwa-app/exhibit/README.md)을 참고하세요. Secrets.h에 EXHIBIT_RECEIVER_ID를 정의하면 기존 히스토그램 전송 대신 R, M, H를 전송합니다. 특징 추출은 프로젝트 최상위에서 다음과 같이 호스트에서도 검증할 수 있습니다.
+
+```sh
+c++ -std=c++17 -Ifirmware/BapgilObserver firmware/tests/exhibit_features.cpp -o /tmp/bapgil-feature-test
+/tmp/bapgil-feature-test
+```

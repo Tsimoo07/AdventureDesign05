@@ -69,3 +69,7 @@ npx json-server db.json --port 3000
 - TypeScript 빌드와 API 검증·구역 색상·PWA 에셋 테스트를 통과했습니다.
 - 초기 UI의 모바일 표시·저장·오프라인 동작은 브라우저에서 확인했습니다. 이후 추가한 동적 도면·지도는 최종 브라우저 검증이 남아 있습니다.
 - 실제 지도 키·센서 API 연결과 iOS/Android 설치는 미검증입니다.
+
+## 실시간 혼잡도 전시
+
+관람객은 `/category/1`, 심사·운영 담당자는 `/admin`에서 같은 서버 결과를 확인합니다. [전시 서버 실행, 배포, QR, ESP32 연동 및 검증 방법](my-pwa-app/exhibit/README.md)을 참고하세요.

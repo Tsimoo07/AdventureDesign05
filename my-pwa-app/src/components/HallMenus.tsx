@@ -7,27 +7,32 @@ interface Menu {
 }
 
 const koreaClock = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
 function mealClock() {
-  const parts = koreaClock.formatToParts(new Date());
+  const now = new Date();
+  const parts = koreaClock.formatToParts(now);
   const part = (key: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === key)!.value;
-  const hour = Number(part("hour"));
-  return {date: [part("year"), part("month"), part("day")].join("."), period: hour < 10 ? "조식" : hour < 16 ? "중식" : "석식"};
+  return {now, date: [part("year"), part("month"), part("day")].join(".")};
 }
 
-export function useHallMenus() {
+export function useMealClock() {
   const [clock, setClock] = useState(mealClock);
   useEffect(() => {
     const update = () => {
       const next = mealClock();
-      setClock(old => old.date === next.date && old.period === next.period ? old : next);
+      setClock(old => Math.floor(old.now.getTime() / 60000) === Math.floor(next.now.getTime() / 60000) ? old : next);
     };
     const timer = window.setInterval(update, 15000);
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
+  return clock;
+}
+
+export function useHallMenus() {
+  const clock = useMealClock();
   const [menu, setMenu] = useState<Menu | null>(null);
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
