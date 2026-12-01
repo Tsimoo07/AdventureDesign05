@@ -54,7 +54,7 @@ test("240 HTTP frames, controls, QR, device ingest, outage and restart", async (
     dbPath: join(dir, "demo.sqlite"),
     adminKey: "admin-test",
     sensorKey: "sensor-test",
-    publicUrl: "https://example.org/category/1",
+    publicUrl: "https://example.org/",
     now: () => clock,
   };
   let server, base;
@@ -202,7 +202,7 @@ test("synthetic lunch flow peaks move from ordering to serving to seats", () => 
 test("separate panel, device and visitor permissions and counters", async () => {
   const {createSplitExhibit} = await import("./server.mjs");
   const dir = mkdtempSync(join(tmpdir(),"roles-"));
-  const server = createSplitExhibit({dbPath:join(dir,"db"),adminKey:"admin",panelKey:"panel",sensorKey:"sensor",publicUrl:"https://example.com/category/1"});
+  const server = createSplitExhibit({dbPath:join(dir,"db"),adminKey:"admin",panelKey:"panel",sensorKey:"sensor",publicUrl:"https://example.com/"});
   server.listen(0,"127.0.0.1"); await once(server,"listening");
   const request = (path,key,payload) => fetch("http://127.0.0.1:"+server.address().port+"/api/exhibit/"+path,{
     method:payload ? "POST":"GET",headers:{authorization:"Bearer "+key,"content-type":"application/json"},body:JSON.stringify(payload)

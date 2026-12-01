@@ -519,7 +519,7 @@ export function createExhibit({
       }
       if (!["GET", "HEAD"].includes(req.method) || path.startsWith("/api/"))
         fail(404, "경로 없음");
-      if (path === "/" || path === "/exhibit") {
+      if (path === "/exhibit") {
         res.writeHead(302, {
           location: "/category/1",
           "cache-control": "no-store",
@@ -576,7 +576,7 @@ if (
 ) {
   const port = Number(process.env.PORT || 4180);
   const publicUrl = new URL(
-    "/category/1",
+    "/",
     process.env.EXHIBIT_PUBLIC_URL || "http://localhost:" + port,
   ).href;
   const server = createSplitExhibit({

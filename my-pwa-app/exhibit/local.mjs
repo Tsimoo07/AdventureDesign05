@@ -23,11 +23,11 @@ createSplitExhibit({
   panelKey: localKey("local-panel"),
   adminKey: localKey("local-admin"),
   sensorKey: localKey("local-sensor"),
-  publicUrl: base + "/category/1",
+  publicUrl: base + "/",
 }).listen(port, "127.0.0.1", () => {
   console.log(
     "관람객",
-    base + "/category/1",
+    base + "/",
     "\n관제",
     base + "/admin",
     "\n로컬 관리자 키 파일",

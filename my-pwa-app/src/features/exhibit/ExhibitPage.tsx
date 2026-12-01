@@ -508,13 +508,13 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
             </>}
             {panel ? (
               qr && <a className="presentation-qr" href={data.publicUrl}>
-                <img src={qr} width="160" height="160" alt="관람객용 학생회관 지도 열기 QR 코드" />
+                <img src={qr} width="160" height="160" alt="밥길 메인 페이지 열기 QR 코드" />
               </a>
             ) : <dialog ref={access} className="monitor-detail">
               <button onClick={()=>access.current?.close()}>닫기</button>
               <div className="monitor-qr">
                 <h2>관람객 접속</h2>
-                {qr && <a href={data.publicUrl}><img src={qr} width="160" height="160" alt="관람객용 학생회관 지도 열기 QR 코드" /></a>}
+                {qr && <a href={data.publicUrl}><img src={qr} width="160" height="160" alt="밥길 메인 페이지 열기 QR 코드" /></a>}
               </div>
               <div className="monitor-logs">
               <h2>수신·오류 로그</h2>

@@ -15,7 +15,7 @@ const sessionKey = prefix + ":sessions";
 const sourceKey = prefix + ":visitorSource";
 const countKeys = ["panelViews", "adminLogins"].map(name => prefix + ":" + name);
 const minute = 60000;
-const publicUrl = "https://adventure-design05.vercel.app/category/1";
+const publicUrl = "https://adventure-design05.vercel.app/";
 const receivers = s => s.mode === "device" ? config : sim;
 const fail = (code,msg) => {throw Object.assign(new Error(msg),{code});};
 function check(req,key) {
