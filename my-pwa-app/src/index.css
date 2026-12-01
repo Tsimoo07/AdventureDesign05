@@ -169,6 +169,7 @@ main {
 }
 .hall-title.hall-title {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -1430,7 +1431,7 @@ form select {
 .congestion-panel > .zone-note { align-self: stretch; margin: 0; }
 .zone-operating-note { display: block; margin-top: 4px; color: var(--muted); line-height: 1.5; }
 .zone, .floor-zone { user-select: none; }
-@container (max-width: 340px) {
+@container (max-width: 380px) {
   .zone-list { grid-template-columns: 1fr; }
   .zone { padding: 3px 6px; }
 }

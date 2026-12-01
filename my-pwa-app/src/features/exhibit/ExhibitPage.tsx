@@ -259,8 +259,10 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
         <h1>
           {title} · AI Classification Monitor
         </h1>
+        <div className="monitor-actions">
         <button className="monitor-access" onClick={()=>access.current?.showModal()}>{panel ? "관람객 QR" : "QR · 로그"}</button>
         <button className="monitor-exit" onClick={()=>setKey("")}>관제 닫기</button>
+        </div>
         {data && (
           <p>
             {data.mode === "device" ? "ESP32-C3 관측" : "시뮬레이션 측정값"} ·
@@ -554,7 +556,7 @@ function Analysis({ zone }: { zone: Zone }) {
         {fmt(r.vector[2])} − {fmt(r.meanH)} = {fmt(r.vector[3])}
       </p>
       <h3>표준화 · 최근 240구간</h3>
-      <table>
+      <div className="feature-table"><table>
         <thead>
           <tr>
             {["특징", "원본", "참조 평균", "표준편차", "Z", "추이"].map((t) => (
@@ -599,7 +601,7 @@ function Analysis({ zone }: { zone: Zone }) {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
       </section><section>
       <h3>4차원 거리 · 최근접 {r.k}개</h3>
       <p>

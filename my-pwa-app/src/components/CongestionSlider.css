@@ -8,6 +8,7 @@
 .jelly-ticks i { width: 1px; height: 8px; background: var(--muted); opacity: .45; }
 .jelly-ticks i:nth-child(5n+1) { height: 8px; }
 .jelly-ticks i[data-lit=true] { background: var(--accent-text); opacity: 1; }
-.jelly-labels { margin-top: 5px; color: var(--muted); font-size: 12px; }
+.jelly-labels { display:grid; grid-template-columns:1fr auto 1fr; margin-top: 5px; color: var(--muted); font-size: 12px; }
+.jelly-labels span:last-child { text-align:right; }
 .congestion-adjust button { margin-top: 12px; min-height: 44px; padding: 0; background: transparent; color: var(--accent-text); font: inherit; font-size: 14px; }
 .congestion-adjust button:disabled { color: var(--muted); }
