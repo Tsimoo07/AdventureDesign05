@@ -203,3 +203,19 @@ main.entry-main:has(.exhibit) {
 .presentation-qr { display:block; width:fit-content; align-self:center; justify-self:center; }
 .presentation-qr img { display:block; background:white; }
 @media(max-width:959px){ .presentation-qr { grid-column:1/-1; } }
+
+.presentation:fullscreen,
+.presentation[data-expanded] {
+  box-sizing:border-box;
+  background:var(--page);
+  color:var(--ink);
+  width:100%;
+  height:100%;
+  overflow:auto;
+  overscroll-behavior:contain;
+  align-content:start;
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.presentation[data-expanded] { position:fixed; inset:0; z-index:100; }
+body:has(.presentation[data-expanded]) { overflow:hidden; }
+.page-transition:has(.presentation[data-expanded]) { animation:none; transform:none; }

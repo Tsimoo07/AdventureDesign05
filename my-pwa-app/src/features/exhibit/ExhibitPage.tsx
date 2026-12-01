@@ -107,6 +107,39 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
   const [zoneId, setZone] = useState("1-serving"),
     [selected, select] = useState<string | null>(null);
   const access = useRef<HTMLDialogElement>(null);
+  const presentation = useRef<HTMLElement>(null);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!panel || !key) return;
+    const sync = () => setNativeFullscreen(!!presentation.current && document.fullscreenElement === presentation.current);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("keydown", escape);
+      setNativeFullscreen(false);
+      setExpanded(false);
+    };
+  }, [panel, key]);
+  async function toggleFullscreen() {
+    if (expanded) return setExpanded(false);
+    if (document.fullscreenElement) {
+      try { await document.exitFullscreen(); }
+      catch { setActionError("전체화면을 종료하려면 Esc를 누르세요."); }
+      return;
+    }
+    const element = presentation.current;
+    if (!element) return;
+    if (document.fullscreenEnabled && element.requestFullscreen) {
+      try { await element.requestFullscreen(); return; }
+      catch { /* Use the full browser viewport when native presentation is unavailable. */ }
+    }
+    setExpanded(true);
+  }
   const [working, work] = useState(false),
     [qr, setQr] = useState("");
   const [actionError, setActionError] = useState("");
@@ -246,7 +279,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
     );
   const zone = data?.zones.find((z) => z.id === zoneId) ?? data?.zones[0];
   return (
-    <section className={panel ? "exhibit monitor presentation" : "exhibit monitor"}>
+    <section ref={presentation} data-expanded={expanded || undefined} className={panel ? "exhibit monitor presentation" : "exhibit monitor"}>
       <header>
         <span>
           밥길 ·{" "}
@@ -260,6 +293,9 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
           {title} · AI Classification Monitor
         </h1>
         <div className="monitor-actions">
+        {panel && <button type="button" aria-pressed={nativeFullscreen || expanded} onClick={toggleFullscreen}>
+          {nativeFullscreen || expanded ? "전체화면 종료" : "전체화면"}
+        </button>}
         {!panel && <button className="monitor-access" onClick={()=>access.current?.showModal()}>QR · 로그</button>}
         <button className="monitor-exit" onClick={()=>setKey("")}>관제 닫기</button>
         </div>
