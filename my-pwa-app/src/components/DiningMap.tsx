@@ -1,5 +1,6 @@
 import { diningHours } from "../features/diningHours";
-import { savedCongestionThresholds } from "../features/status/sensitivity";
+import { hallLabel, exhibitLevels, type ExhibitStatus } from "../features/exhibit/publicStatus";
+import { readSensitivity, savedCongestionThresholds } from "../features/status/sensitivity";
 import { mealOptions } from "../features/mealOptions";
 import { hallId, type MealData } from "./HallMenus";
 import { Link, useNavigate } from "react-router-dom";
@@ -34,11 +35,13 @@ function CurrentMeal({data, id}: {data: MealData; id: string}) {
   </p>) : <p>등록된 {period} 메뉴가 없어요.</p>}</>;
 }
 
-export function DiningMap({places, failed, meals}: {meals: MealData; places: Category[]; failed: boolean}) {
+export function DiningMap({places, failed, meals, live}: {live: ExhibitStatus | null; meals: MealData; places: Category[]; failed: boolean}) {
   const navigate = useNavigate();
   const [selected, select] = useState("1");
   const place = places.find(item => item.id === selected);
-  const level = congestionSummary(place?.items ?? [], savedCongestionThresholds());
+  const tracked = live && ["1","2"].includes(selected);
+  const label = tracked && hallLabel(live,selected,readSensitivity());
+  const level = tracked ? label ? exhibitLevels[label] : null : congestionSummary(place?.items ?? [], savedCongestionThresholds());
   return <section className="dining-map" aria-label="충남대 학생회관 지도">
     <div className="dining-map-sheet">
       <img src="/images/cnu-dining-campus.png" width="496" height="434" alt="충남대학교 대덕캠퍼스 도로와 건물 배치"/>
@@ -55,8 +58,8 @@ export function DiningMap({places, failed, meals}: {meals: MealData; places: Cat
     <div className="dining-map-info">
       <strong>제{selected}학생회관</strong>
       <div className="dining-lunch" aria-live="polite"><small>{diningHours(selected, meals.clock.now).label}</small><CurrentMeal data={meals} id={selected} /></div>
-      {level && <HallBadge level={level} />}
-      <small>{level && place ? observationNote(place, failed) : "아직 혼잡도 측정 전이에요."}</small>
+      {(level || tracked) && <HallBadge label={tracked ? label || "측정 대기" : undefined} level={level} />}
+      <small>{tracked ? (label ? "최근 수신 공간 평균" : "측정 대기") : level && place ? observationNote(place, failed) : "아직 혼잡도 측정 전이에요."}</small>
       {(place || Number(selected) <= 2) && <Link to={`/category/${selected}`}>{level ? "구역별 혼잡도" : "구역 배치 보기"}</Link>}
       <Link to={`#hall-menu-${selected}`} onClick={() => {
         const details = document.getElementById("hall-menu-" + selected) as HTMLDetailsElement | null;

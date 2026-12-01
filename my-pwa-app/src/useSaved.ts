@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function useSaved<T>(
   key: string,
@@ -13,6 +13,19 @@ export function useSaved<T>(
       return fallback;
     }
   });
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.storageArea !== localStorage || (event.key !== key && event.key !== null)) return;
+      try {
+        const stored: unknown = JSON.parse(event.newValue ?? "null");
+        setValue(valid(stored) ? stored as T : fallback);
+      } catch {
+        setValue(fallback);
+      }
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key, valid, fallback]);
   const [error, setError] = useState("");
   function save(next: T) {
     try {

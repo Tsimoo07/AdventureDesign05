@@ -1,10 +1,10 @@
-import {personalLabel, exhibitLevels, exhibitSpace, exhibitStatus} from "../features/exhibit/publicStatus";
+import {hallLabel, personalLabel, exhibitLevels, exhibitSpace, exhibitStatus} from "../features/exhibit/publicStatus";
 import { diningHours, diningHoursSource, shopHours, zoneService } from "../features/diningHours";
 import { useMealClock } from "../components/HallMenus";
 import { observationNote } from "../features/status/observation";
 import { SpringDropdown } from "../components/SpringDropdown";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { IconChevronLeft, IconRefresh, IconStar } from "@tabler/icons-react";
 import { fetchCategory, fetchHall2Observation, isDemo } from "../features/status/api";
 import { applyHall2Observation, isHall2SensorZone } from "../features/status/hall2";
@@ -48,9 +48,9 @@ export default function CategoryPage() {
   const exhibit = data && result.data?.exhibit;
   const group = exhibit?.zones.filter(z => z.hall === Number(id)) ?? [];
   const sensitivity = readSensitivity();
-  const measured = group.flatMap(z => z.latest ? [{...z.latest, display:personalLabel(z.latest, sensitivity)}] : []);
-  const peak = (["혼잡","보통","여유"] as const).find(label => measured.some(z => z.display === label));
-  const serverPeak = (["혼잡","보통","여유"] as const).find(label => measured.some(z => z.label === label));
+  const measured = group.flatMap(z => z.latest ? [z.latest] : []);
+  const average = exhibit && hallLabel(exhibit, id, sensitivity);
+  const serverAverage = exhibit && hallLabel(exhibit, id, 50);
   const showLive = !!data && !exhibit && id === "2" && !isEvaluation;
   const liveFetcher = useCallback(
     (signal: AbortSignal) => showLive ? fetchHall2Observation(signal) : Promise.resolve(null),
@@ -80,7 +80,8 @@ const summary = showLive
     }, exhibit ? 4000 : 15000);
     return () => window.clearInterval(timer);
   }, [refetch, refetchLive, showLive, exhibit]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get("zone"));
 const [favorites, setFavorites, saveError] = useSaved<string[]>(
   ZONE_FAVORITES_KEY,
   [],
@@ -110,7 +111,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
   const selection = entries.find(entry => entry.id === selected);
   const service = diningHours(id, clock.now);
   const selectedItem = selection?.item;
-  const selectedKey = selectedItem ? zoneKey(id, selectedItem.id) : null;
+  const selectedKey = selection ? zoneKey(id, selection.id) : null;
   const selectedFavorite =
     selectedKey !== null && favorites.includes(selectedKey);
 
@@ -147,6 +148,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
         <p>GS25 · {shopHours(id, "GS", clock.now)}</p>
       </details>
       <h1 className="congestion-heading">전체 혼잡도</h1>
+      {exhibit && <p className="zone-note">최근 수신된 공간별 등급을 한 번씩 평균해요. 측정 대기·갱신 지연 구역은 제외해요.</p>}
 <div className="observation-line"><p className="timestamp">
 {exhibit ? [exhibit.mode === "simulation" ? "시뮬레이션" : "ESP32 실측", measured.length ? new Date(Math.max(...measured.map(z=>z.at))).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul"}) + " KST 갱신" : "측정 대기", group.some(z=>z.delayed && z.latest) ? "갱신 지연" : ""].filter(Boolean).join(" · ") : showLive ? live ? new Date(Date.parse(live.windowStart) + 30000).toLocaleTimeString("ko-KR", { timeZone:"Asia/Seoul" }) + " KST 관측" : "측정 정보 없음" : data && observationNote(data, !!error)}
       </p>
@@ -169,7 +171,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
         <>
           <div className="congestion-panel">
             <div className="welcome-preview-heading">
-              <strong className="hall-title">{data.label}{exhibit ? <span className={`badge ${peak ? exhibitLevels[peak] : "unknown"}`}>{peak ? (peak !== serverPeak ? "내 기준 최고 · " : "구역 최고 · ") + peak : "측정 대기"}</span> : <HallBadge level={summary} />}</strong>
+              <strong className="hall-title">{data.label}{exhibit ? <span className={`badge ${average ? exhibitLevels[average] : "unknown"}`}>{average ? (average !== serverAverage ? "내 기준 평균 · " : "구역 평균 · ") + average : "측정 대기"}</span> : <HallBadge level={summary} />}</strong>
             </div>
             {showLive && (
               <p className="zone-note" role="status">
@@ -193,7 +195,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
                 <small className="zone-operating-note">{selection.availability.note}</small>
                 {showLive && live && selectedItem && isHall2SensorZone(selectedItem) && ` · ${selectedItem.value.toFixed(1)}회/5초`}
               </> : entries.length ? "구역을 눌러 확인하세요" : "아직 수신된 구역 정보가 없어요."}</span>
-              {selectedItem && <button className="round" aria-label={`${selectedItem.label} 즐겨찾기 ${selectedFavorite ? "해제" : "추가"}`} aria-pressed={selectedFavorite} onClick={toggleFavorite}>
+              {selection && <button className="round" aria-label={`${selection.label} 즐겨찾기 ${selectedFavorite ? "해제" : "추가"}`} aria-pressed={selectedFavorite} onClick={toggleFavorite}>
                 <IconStar size={20} fill={selectedFavorite ? "currentColor" : "none"} />
               </button>}
             </div>

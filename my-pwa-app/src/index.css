@@ -1794,3 +1794,11 @@ button:active { filter: brightness(.94); }
   background-color: var(--floor-base);
   color: var(--muted);
 }
+
+.dashboard .home-focus h1 {
+  color: var(--ink);
+  font-size: clamp(30px, 7.5vw, 38px);
+  line-height: 1.24;
+  letter-spacing: -.025em;
+  word-break: keep-all;
+}

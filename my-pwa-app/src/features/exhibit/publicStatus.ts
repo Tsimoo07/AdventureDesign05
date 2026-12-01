@@ -49,3 +49,11 @@ export async function exhibitStatus(signal:AbortSignal): Promise<ExhibitStatus|n
   supported=true;
   return data;
 }
+
+// One vote per fresh receiver space, even when several floor-plan tiles share it.
+export function hallLabel(status: ExhibitStatus, id: string, sensitivity: number) {
+  const readings = status.zones.filter(z => z.hall === Number(id) && !z.delayed && z.latest);
+  if (!readings.length) return null;
+  const sum = readings.reduce((total,z) => total + orderedLabels.indexOf(personalLabel(z.latest!, sensitivity)), 0);
+  return orderedLabels[Math.round(sum / readings.length)];
+}

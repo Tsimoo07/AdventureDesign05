@@ -1,7 +1,8 @@
 import { HallMenus, useHallMenus } from "../components/HallMenus";
 import { FoodTabs } from "../components/FoodTabs";
-import { sensitivityKey, sensitivityLabel, validSensitivity } from "../features/status/sensitivity";
-import { observationNote } from "../features/status/observation";
+import { useHallStatus } from "../features/exhibit/useHallStatus";
+import { exhibitSpace, personalLabel } from "../features/exhibit/publicStatus";
+import { readSensitivity, sensitivityKey, sensitivityLabel, validSensitivity } from "../features/status/sensitivity";
 import { CongestionSlider } from "../components/CongestionSlider";
 import { isEvaluation } from "../evaluation";
 import { evaluationTimetable } from "../features/timetable/demo";
@@ -20,6 +21,7 @@ import { parseTimetable } from "../features/timetable/import";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  IconTrash,
   IconLink,
   IconHome,
   IconBackpack,
@@ -41,7 +43,7 @@ import {
   isStringArray,
 } from "../features/status/favorites";
 import { savedCongestionThresholds } from "../features/status/sensitivity";
-import { applyThresholds, zoneLevel, zoneLabels } from "../features/status/zones";
+import { zoneEntries, applyThresholds, zoneLevel, zoneLabels } from "../features/status/zones";
 
 export function BusPage() {
   const [direction, setDirection] = useState<"home" | "school" | null>(null);
@@ -115,6 +117,7 @@ export function BusPage() {
 
 export function FoodPage() {
   const meals = useHallMenus();
+  const live = useHallStatus();
   const { data, error, loading, refetch } = useFetch(fetchCategories);
   const [favorites] = useSaved<string[]>(
     ZONE_FAVORITES_KEY,
@@ -132,12 +135,19 @@ export function FoodPage() {
 
   const savedIds = new Set(favorites.map(key => key.split(":")[0]));
   // 즐겨찾기한 구역을 "어느 장소의 어떤 구역인지"와 함께 모음
-  const favoriteZones =
-    places?.flatMap((place) =>
-      place.items
-        .filter((item) => favorites.includes(zoneKey(place.id, item.id)))
-        .map((item) => ({ place, item })),
-    ) ?? [];
+  const catalog = [...(places ?? [])];
+  for (const id of ["1","2","3","4"]) {
+    if (!catalog.some(place => place.id === id)) catalog.push({id,label:"제 " + id + " 학생회관",items:[]});
+  }
+  const favoriteZones = catalog.flatMap(place => zoneEntries(place.id,place.items)
+    .filter(entry => favorites.includes(zoneKey(place.id,entry.id)))
+    .map(entry => {
+      const tracked = live && ["1","2"].includes(place.id);
+      const reading = tracked && live.zones.find(z => z.hall === Number(place.id) && z.space === exhibitSpace(entry.symbol,live.mode));
+      const status = tracked ? reading && reading.latest ? personalLabel(reading.latest,readSensitivity()) + (reading.delayed ? " · 갱신 지연" : "") : "측정 정보 없음"
+        : zoneLabels[zoneLevel(entry.item)];
+      return {place,entry,status};
+    }));
 
   return (
     <section>
@@ -154,26 +164,25 @@ export function FoodPage() {
       )}
       <div className="place-list">
         {onlySaved
-          ? favoriteZones.map(({ place, item }) => {
-              const level = zoneLevel(item);
+          ? favoriteZones.map(({ place, entry, status }) => {
               return (
                 <Link
-                  to={`/category/${place.id}`}
+                  to={`/category/${place.id}?zone=${encodeURIComponent(entry.id)}`}
                   className="place-card"
-                  key={zoneKey(place.id, item.id)}
+                  key={zoneKey(place.id, entry.id)}
                 >
                   <IconStar />
                   <span>
-                    <strong>{item.label}</strong>
+                    <strong>{entry.label}</strong>
                     <small>
-                      {place.label} · {zoneLabels[level]} {observationNote(place, !!error)}
+                      {place.label} · {status}
                     </small>
                   </span>
                   <IconChevronRight size={20} />
                 </Link>
               );
             })
-          : <DiningMap meals={meals} places={places ?? []} failed={!!error} />}
+          : <DiningMap live={live} meals={meals} places={places ?? []} failed={!!error} />}
       </div>
       {onlySaved && savedIds.size === 0 && (
         <p className="empty">
@@ -213,7 +222,7 @@ export function TimetablePage() {
   const [preview, setPreview] = useState<ReturnType<
     typeof parseTimetable
   > | null>(null);
-  const [untimed, saveUntimed] = useSaved<string[]>(
+  const [untimed, saveUntimed, untimedError] = useSaved<string[]>(
     "chacha-untimed",
     [],
     (v) => Array.isArray(v) && v.every((x) => typeof x === "string"),
@@ -235,6 +244,12 @@ export function TimetablePage() {
       <div className="timetable-title">
         <h1>내 시간표</h1>
         <div className="timetable-actions">
+          {(lessons.length > 0 || untimed.length > 0) && <button type="button" className="round" disabled={importing} title="시간표 전체 삭제" aria-label="시간표 전체 삭제" onClick={() => {
+            if (!window.confirm("이 기기에 저장한 모든 수업을 삭제할까요? 시간 미지정 수업도 삭제됩니다.")) return;
+            if (!saveUntimed([])) return;
+            if (!save([])) { saveUntimed(untimed); return; }
+            setPreview(null); setLink(""); setImportOpen(false); setImportError("");
+          }}><IconTrash size={21} /></button>}
           <button
             className="round"
             aria-label="시간표 링크 가져오기"
@@ -456,7 +471,7 @@ export function TimetablePage() {
           </div>
         </div>
       </div>
-      {saveError && <p role="alert">{saveError}</p>}
+      {(saveError || untimedError) && <p role="alert">{saveError || untimedError}</p>}
       {editing && (
         <dialog
           ref={dialog}

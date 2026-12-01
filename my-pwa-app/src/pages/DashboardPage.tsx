@@ -1,6 +1,8 @@
 import { diningHours } from "../features/diningHours";
-import { savedCongestionThresholds } from "../features/status/sensitivity";
-import { ZONE_FAVORITES_KEY, zoneKey } from "../features/status/favorites";
+import { hallLabel, exhibitLevels } from "../features/exhibit/publicStatus";
+import { useHallStatus } from "../features/exhibit/useHallStatus";
+import { readSensitivity, savedCongestionThresholds } from "../features/status/sensitivity";
+import { ZONE_FAVORITES_KEY } from "../features/status/favorites";
 import { HallBadge } from "../components/HallBadge";
 import { congestionSummary } from "../features/status/zones";
 import { useEffect, useState } from "react";
@@ -30,6 +32,7 @@ export default function DashboardPage() {
     (value) =>
       Array.isArray(value) && value.every((item) => typeof item === "string"),
   );
+  const live = useHallStatus();
   const meals = useHallMenus();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -101,7 +104,7 @@ export default function DashboardPage() {
       </div>
       <div className="dashboard-section-heading">
         <h2>학생회관 혼잡도</h2>
-        {isDemo && <span>예시 데이터</span>}
+        {live ? <span>{live.mode === "simulation" ? "시뮬레이션" : "ESP32 실측"}</span> : isDemo && <span>예시 데이터</span>}
       </div>
       <div className="dashboard-places">
         {loading && !data && <p role="status">불러오는 중...</p>}
@@ -113,7 +116,10 @@ export default function DashboardPage() {
             </button>
           </p>
         )}
-        {data?.map((place) => (
+        {data?.map((place) => {
+          const tracked = live && ["1","2"].includes(place.id);
+          const label = tracked && hallLabel(live,place.id,readSensitivity());
+          return (
           <Link to={`/category/${place.id}`} key={place.id}>
             <span className="dashboard-pin">
               <IconMapPin size={20} />
@@ -122,14 +128,14 @@ export default function DashboardPage() {
               <strong>{place.label}</strong>
               <small>{diningHours(place.id, meals.clock.now).label}</small>
             </span>
-            <HallBadge level={congestionSummary(place.items, savedCongestionThresholds())} />
-            {place.items.some(item => favorites.includes(zoneKey(place.id, item.id))) ? (
+            <HallBadge label={tracked ? label || "측정 대기" : undefined} level={tracked ? label ? exhibitLevels[label] : null : congestionSummary(place.items, savedCongestionThresholds())} />
+            {favorites.some(key => key.startsWith(place.id + ":")) ? (
               <IconStar size={18} className="saved-star" />
             ) : (
               <IconChevronRight size={18} />
             )}
           </Link>
-        ))}
+        );})}
       </div>
     </section>
   );
