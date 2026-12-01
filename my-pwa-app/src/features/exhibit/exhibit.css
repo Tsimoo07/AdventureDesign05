@@ -192,9 +192,14 @@ main.entry-main:has(.exhibit) {
   .pipeline-columns { grid-template-columns:minmax(0,.85fr) minmax(0,1.2fr) minmax(0,1fr); }
 }
 @media(min-width:960px) {
-  .monitor.presentation { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .monitor.presentation { grid-template-columns:repeat(2,minmax(0,1fr)) auto; }
+  .presentation-qr { grid-column:3; grid-row:2; }
   .monitor.presentation .monitor-hall { grid-row:auto; }
 }
 .monitor.presentation .knn-view { grid-column:1/-1; grid-row:auto; }
 
 @media(max-width:719px){ .monitor { grid-template-columns:minmax(0,1fr); } }
+
+.presentation-qr { display:block; width:fit-content; align-self:center; justify-self:center; }
+.presentation-qr img { display:block; background:white; }
+@media(max-width:959px){ .presentation-qr { grid-column:1/-1; } }

@@ -260,7 +260,7 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
           {title} · AI Classification Monitor
         </h1>
         <div className="monitor-actions">
-        <button className="monitor-access" onClick={()=>access.current?.showModal()}>{panel ? "관람객 QR" : "QR · 로그"}</button>
+        {!panel && <button className="monitor-access" onClick={()=>access.current?.showModal()}>QR · 로그</button>}
         <button className="monitor-exit" onClick={()=>setKey("")}>관제 닫기</button>
         </div>
         {data && (
@@ -506,28 +506,24 @@ export default function ExhibitPage({panel = false}: {panel?: boolean}) {
 
             </article>
             </>}
-            <dialog ref={access} className="monitor-detail"><button onClick={()=>access.current?.close()}>닫기</button>            <div className="monitor-qr">
-              <h2>관람객 접속</h2>
-              {qr && (
-                <img
-                  width="160"
-                  height="160"
-                  src={qr}
-                  alt="관람객 접속 QR 코드"
-                />
-              )}
-              <p>
-                <a href={data.publicUrl}>{data.publicUrl}</a>
-              </p>
-            </div>
-            {!panel && <div className="monitor-logs">
+            {panel ? (
+              qr && <a className="presentation-qr" href={data.publicUrl}>
+                <img src={qr} width="160" height="160" alt="관람객용 학생회관 지도 열기 QR 코드" />
+              </a>
+            ) : <dialog ref={access} className="monitor-detail">
+              <button onClick={()=>access.current?.close()}>닫기</button>
+              <div className="monitor-qr">
+                <h2>관람객 접속</h2>
+                {qr && <a href={data.publicUrl}><img src={qr} width="160" height="160" alt="관람객용 학생회관 지도 열기 QR 코드" /></a>}
+              </div>
+              <div className="monitor-logs">
               <h2>수신·오류 로그</h2>
               {data.logs.map((l, i) => (
                 <p key={i}>
                   {when(l.at)} · {l.msg}
                 </p>
               ))}
-            </div>}</dialog>
+            </div></dialog>}
             <KnnView key={zone.id} zone={zone} />
             <article className="monitor-pipeline">
               <h2>{name(zone)} 분류 과정</h2>
