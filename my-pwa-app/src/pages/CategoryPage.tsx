@@ -3,7 +3,7 @@ import { diningHours, diningHoursSource, shopHours, zoneService } from "../featu
 import { useMealClock } from "../components/HallMenus";
 import { observationNote } from "../features/status/observation";
 import { SpringDropdown } from "../components/SpringDropdown";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { IconChevronLeft, IconRefresh, IconStar } from "@tabler/icons-react";
 import { fetchCategory, fetchHall2Observation, isDemo } from "../features/status/api";
@@ -80,8 +80,16 @@ const summary = showLive
     }, exhibit ? 4000 : 15000);
     return () => window.clearInterval(timer);
   }, [refetch, refetchLive, showLive, exhibit]);
-  const [params] = useSearchParams();
-  const [selected, setSelected] = useState<string | null>(() => params.get("zone"));
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("zone");
+  function setSelected(zone: string | null) {
+    setParams(previous => {
+      const next = new URLSearchParams(previous);
+      if (zone === null) next.delete("zone");
+      else next.set("zone", zone);
+      return next;
+    }, {replace:true, preventScrollReset:true});
+  }
 const [favorites, setFavorites, saveError] = useSaved<string[]>(
   ZONE_FAVORITES_KEY,
   [],
@@ -127,7 +135,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
   return (
     <section>
       <header className="detail-header">
-        <Link to="/food/places" className="round purple" aria-label="장소 목록">
+        <Link to={`/food/places?hall=${encodeURIComponent(id)}`} className="round purple" aria-label="장소 목록">
           <IconChevronLeft size={30} />
         </Link>
         <SpringDropdown
@@ -138,7 +146,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
             { id: "3", label: "제 3 학생회관" },
             { id: "4", label: "제 4 학생회관" },
           ]}
-          onChange={(value) => { setSelected(null); navigate(`/category/${value}`); }}
+          onChange={(value) => navigate(`/category/${value}`)}
         />
       </header>
       <p className="zone-note">{service.label} · <a href={diningHoursSource} target="_blank" rel="noreferrer">운영시간 안내 ↗</a></p>

@@ -3,10 +3,10 @@ import { hallLabel, exhibitLevels, type ExhibitStatus } from "../features/exhibi
 import { readSensitivity, savedCongestionThresholds } from "../features/status/sensitivity";
 import { mealOptions } from "../features/mealOptions";
 import { hallId, type MealData } from "./HallMenus";
-import { Link, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+
 import type { Category } from "../features/status/types";
-import { congestionSummary } from "../features/status/zones";
+import { congestionSummary, zoneEntries } from "../features/status/zones";
 import { observationNote } from "../features/status/observation";
 import { HallBadge } from "./HallBadge";
 
@@ -37,11 +37,21 @@ function CurrentMeal({data, id}: {data: MealData; id: string}) {
 
 export function DiningMap({places, failed, meals, live}: {live: ExhibitStatus | null; meals: MealData; places: Category[]; failed: boolean}) {
   const navigate = useNavigate();
-  const [selected, select] = useState("1");
+  const [params, setParams] = useSearchParams();
+  const selected = halls.find(hall => hall.id === params.get("hall"))?.id ?? "1";
+  function select(id: string) {
+    setParams(previous => {
+      const next = new URLSearchParams(previous);
+      next.set("hall", id);
+      return next;
+    }, {replace:true, preventScrollReset:true});
+  }
   const place = places.find(item => item.id === selected);
   const tracked = live && ["1","2"].includes(selected);
   const label = tracked && hallLabel(live,selected,readSensitivity());
   const level = tracked ? label ? exhibitLevels[label] : null : congestionSummary(place?.items ?? [], savedCongestionThresholds());
+  const diningZones = zoneEntries(selected, tracked ? [] : place?.items ?? [])
+    .filter(entry => /^[1-4]$/.test(entry.symbol));
   return <section className="dining-map" aria-label="충남대 학생회관 지도">
     <div className="dining-map-sheet">
       <img src="/images/cnu-dining-campus.png" width="496" height="434" alt="충남대학교 대덕캠퍼스 도로와 건물 배치"/>
@@ -60,8 +70,11 @@ export function DiningMap({places, failed, meals, live}: {live: ExhibitStatus | 
       <div className="dining-lunch" aria-live="polite"><small>{diningHours(selected, meals.clock.now).label}</small><CurrentMeal data={meals} id={selected} /></div>
       {(level || tracked) && <HallBadge label={tracked ? label || "측정 대기" : undefined} level={level} />}
       <small>{tracked ? (label ? "최근 수신 공간 평균" : "측정 대기") : level && place ? observationNote(place, failed) : "아직 혼잡도 측정 전이에요."}</small>
-      {(place || Number(selected) <= 2) && <Link to={`/category/${selected}`}>{level ? "구역별 혼잡도" : "구역 배치 보기"}</Link>}
-      <Link to={`#hall-menu-${selected}`} onClick={() => {
+      <Link to={`/category/${selected}`}>{level ? "구역별 혼잡도" : "구역 배치 보기"}</Link>
+      <div className="dining-zone-links" aria-label="식사구역 바로가기">
+        {diningZones.map(zone => <Link key={zone.id} to={`/category/${selected}?zone=${encodeURIComponent(zone.id)}`}>{zone.label}</Link>)}
+      </div>
+      <Link to={{search:params.toString(),hash:`#hall-menu-${selected}`}} onClick={() => {
         const details = document.getElementById("hall-menu-" + selected) as HTMLDetailsElement | null;
         if (details) { details.open = true; details.scrollIntoView({block: "center"}); }
       }}>전체 식단</Link>

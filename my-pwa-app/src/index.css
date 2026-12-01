@@ -1802,3 +1802,6 @@ button:active { filter: brightness(.94); }
   letter-spacing: -.025em;
   word-break: keep-all;
 }
+
+.dining-zone-links { display:flex; flex-wrap:wrap; gap:6px; }
+.dining-zone-links a { padding:8px 10px; border-radius:8px; background:var(--field); }
