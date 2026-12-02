@@ -3,7 +3,7 @@ import { diningHours, diningHoursSource, shopHours, zoneService } from "../featu
 import { useMealClock } from "../components/HallMenus";
 import { observationNote } from "../features/status/observation";
 import { SpringDropdown } from "../components/SpringDropdown";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { IconChevronLeft, IconRefresh, IconStar } from "@tabler/icons-react";
 import { fetchCategory, fetchHall2Observation, isDemo } from "../features/status/api";
@@ -42,7 +42,7 @@ export default function CategoryPage() {
     },
     [id],
   );
-  const result = useFetch(fetcher);
+  const result = useFetch(fetcher, id === "1" || id === "2" ? 4000 : isDemo ? 0 : 15000);
   const { loading, error, refetch } = result;
   const data = result.data?.category.id === id ? result.data.category : undefined;
   const exhibit = data && result.data?.exhibit;
@@ -56,8 +56,8 @@ export default function CategoryPage() {
     (signal: AbortSignal) => showLive ? fetchHall2Observation(signal) : Promise.resolve(null),
     [showLive],
   );
-  const { data: liveData, loading: liveLoading, error: liveError, refetch: refetchLive } = useFetch(liveFetcher);
-  const live = personalHall2Observation(showLive && !liveError ? liveData ?? null : null, sensitivity);
+  const { data: liveData, loading: liveLoading, error: liveError, refetch: refetchLive } = useFetch(liveFetcher, showLive ? 15000 : 0);
+  const live = personalHall2Observation(showLive ? liveData : null, sensitivity);
 const thresholds = savedCongestionThresholds();
 const baseItems = showLive
   ? applyHall2Observation(data?.items ?? [], live)
@@ -71,17 +71,6 @@ const items = applyThresholds(
 const summary = showLive
   ? live?.level ?? null
   : congestionSummary(items, thresholds);
-  useEffect(() => {
-    // Retry the exhibition API for supported halls even if it was offline on entry.
-    const exhibitHall = id === "1" || id === "2";
-    if (isDemo && !showLive && !exhibitHall) return;
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      if (exhibitHall || !isDemo) refetch();
-      if (showLive) refetchLive();
-    }, exhibit ? 4000 : 15000);
-    return () => window.clearInterval(timer);
-  }, [id, refetch, refetchLive, showLive, exhibit]);
   const [params, setParams] = useSearchParams();
   const selected = params.get("zone");
   function setSelected(zone: string | null) {
@@ -160,7 +149,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
       <h1 className="congestion-heading">전체 혼잡도</h1>
       {exhibit && <p className="zone-note">최근 수신된 공간별 등급을 한 번씩 평균해요. 측정 대기·갱신 지연 구역은 제외해요.</p>}
 <div className="observation-line"><p className="timestamp">
-{exhibit ? [exhibit.mode === "simulation" ? "시뮬레이션" : "ESP32 실측", measured.length ? new Date(Math.max(...measured.map(z=>z.at))).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul"}) + " KST 갱신" : "측정 대기", group.some(z=>z.delayed && z.latest) ? "갱신 지연" : ""].filter(Boolean).join(" · ") : showLive ? live ? new Date(Date.parse(live.windowStart) + 30000).toLocaleTimeString("ko-KR", { timeZone:"Asia/Seoul" }) + " KST 관측" : "측정 정보 없음" : data && observationNote(data, !!error)}
+{exhibit ? [exhibit.mode === "simulation" ? "시뮬레이션" : "ESP32 실측", measured.length ? new Date(Math.max(...measured.map(z=>z.at))).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul"}) + " KST 갱신" : "측정 대기", group.some(z=>z.delayed && z.latest) ? "갱신 지연" : ""].filter(Boolean).join(" · ") : showLive ? live ? new Date(Date.parse(live.windowStart) + 30000).toLocaleTimeString("ko-KR", { timeZone:"Asia/Seoul" }) + (liveError ? " KST 관측 · 갱신 지연" : " KST 관측") : "측정 정보 없음" : data && observationNote(data, !!error)}
       </p>
         {data && !error && <button type="button" aria-label="혼잡도 새로고침" disabled={loading || (showLive && liveLoading)} onClick={() => {refetch(); if (showLive) refetchLive();}}>
           <IconRefresh size={17} className={loading ? "spin" : ""} />
@@ -185,7 +174,7 @@ const [favorites, setFavorites, saveError] = useSaved<string[]>(
             </div>
             {showLive && (
               <p className="zone-note" role="status">
-                {liveError ? "ESP32 측정값을 불러오지 못했어요."
+                {liveError ? (live ? "연결이 끊겨 마지막 ESP32 측정값을 표시해요." : "ESP32 측정값을 불러오지 못했어요.")
                   : live ? `5초당 평균 · A/B ${live.serving.averageCount.toFixed(1)}회 · 1/2 ${live.dining.averageCount.toFixed(1)}회`
                   : liveLoading ? "ESP32 측정값을 불러오는 중이에요." : "최근 ESP32 측정값이 없어요."}
               </p>

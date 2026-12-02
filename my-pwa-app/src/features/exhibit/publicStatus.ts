@@ -35,20 +35,26 @@ type PublicZone = {hall:number;space:string;delayed:boolean;latest?:Reading | nu
 export type ExhibitStatus = { mode:"simulation"|"device";zones:PublicZone[] };
 
 // Ordinary PWA hosts have no exhibition endpoint (404 or SPA fallback HTML).
-let supported: boolean | undefined;
+let supported = false;
+let retryAfter = 0;
 export async function exhibitStatus(signal:AbortSignal): Promise<ExhibitStatus|null> {
-  if(supported === false)return null;
-  const r=await fetch("/api/exhibit/status",{signal:AbortSignal.any([signal,AbortSignal.timeout(8000)]),cache:"no-store",headers:{"x-exhibit-session":visitorSession()}});
-  if(supported !== true && (r.status===404 || (r.ok && !r.headers.get("content-type")?.includes("application/json")))){
-    supported=false;return null;
+  if (!supported && Date.now() < retryAfter) return null;
+  const response = await fetch("/api/exhibit/status", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    cache: "no-store",
+    headers: { "x-exhibit-session": visitorSession() },
+  });
+  const isFallback = response.ok && response.headers.get("content-type")?.includes("text/html");
+  if (!supported && (response.status === 404 || isFallback)) {
+    retryAfter = Date.now() + 15000;
+    return null;
   }
-  if(!r.ok){
-    if(supported!==true)return null;
-    throw Error("전시 서버 연결 지연");
+  if (!response.ok || isFallback) throw Error("전시 서버 연결 지연");
+  const data = await response.json();
+  if (!Array.isArray(data?.zones) || !["simulation", "device"].includes(data.mode)) {
+    throw Error("전시 구역 데이터 오류");
   }
-  const data=await r.json();
-  if(!Array.isArray(data.zones)||!["simulation","device"].includes(data.mode))throw Error("전시 구역 데이터 오류");
-  supported=true;
+  supported = true;
   return data;
 }
 

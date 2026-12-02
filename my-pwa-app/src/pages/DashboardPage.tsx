@@ -32,7 +32,7 @@ export default function DashboardPage() {
     (value) =>
       Array.isArray(value) && value.every((item) => typeof item === "string"),
   );
-  const live = useHallStatus();
+  const { live, notice } = useHallStatus();
   const meals = useHallMenus();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -106,6 +106,7 @@ export default function DashboardPage() {
         <h2>학생회관 혼잡도</h2>
         {live ? <span>{live.mode === "simulation" ? "시뮬레이션" : "ESP32 실측"}</span> : isDemo && <span>예시 데이터</span>}
       </div>
+      {notice && <p role="status" className="zone-note">{notice}</p>}
       <div className="dashboard-places">
         {loading && !data && <p role="status">불러오는 중...</p>}
         {error && (

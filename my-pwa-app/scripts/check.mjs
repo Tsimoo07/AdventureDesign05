@@ -235,3 +235,37 @@ const { nearestServices } = await import("../src/features/nearestServices.ts");
   const rows = nearestServices([{id:"far",distance:90},{id:"near",distance:10},{id:"opposite",distance:20},{id:"unknown",distance:25}],{near:[a],far:[a,b],opposite:[reverse]});
   if(JSON.stringify(rows.map(s=>[s.id,s.services.map(r=>r[0])]))!==JSON.stringify([["near",[a[0]]],["opposite",[reverse[0]]],["unknown",[]],["far",[b[0]]]])) throw Error("Nearest directed route grouping failed");
 }
+
+{
+  const { exhibitStatus } = await import("../src/features/exhibit/publicStatus.ts");
+  const originalFetch = globalThis.fetch;
+  const originalNow = Date.now;
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  let now = originalNow(), requests = 0;
+  try {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: () => "test-session" } });
+    Date.now = () => now;
+    const read = () => exhibitStatus(new AbortController().signal);
+    globalThis.fetch = async () => new Response(null, { status: 503 });
+    await assert.rejects(read, /전시 서버 연결 지연/);
+    globalThis.fetch = async () => ++requests === 1 ? new Response(null, { status: 404 })
+      : requests === 2 ? new Response("<html>", { headers: { "content-type": "text/html" } })
+      : Response.json({ mode: "simulation", zones: [] });
+    assert.equal(await read(), null);
+    assert.equal(await read(), null);
+    assert.equal(requests, 1);
+    now += 15000;
+    assert.equal(await read(), null);
+    now += 15000;
+    assert.equal((await read()).mode, "simulation");
+    assert.equal(requests, 3);
+    globalThis.fetch = async () => new Response(null, { status: 404 });
+    await assert.rejects(read, /전시 서버 연결 지연/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    Date.now = originalNow;
+    if (storage) Object.defineProperty(globalThis, "sessionStorage", storage);
+    else delete globalThis.sessionStorage;
+  }
+  console.log("PASS: exhibition endpoint recovers after 404 and HTML fallback");
+}

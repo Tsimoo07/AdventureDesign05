@@ -117,7 +117,7 @@ export function BusPage() {
 
 export function FoodPage() {
   const meals = useHallMenus();
-  const live = useHallStatus();
+  const { live, notice } = useHallStatus();
   const { data, error, loading, refetch } = useFetch(fetchCategories);
   const [favorites] = useSaved<string[]>(
     ZONE_FAVORITES_KEY,
@@ -162,6 +162,7 @@ export function FoodPage() {
           정보를 불러오지 못했어요. <button onClick={refetch}>다시 시도</button>
         </p>
       )}
+      {notice && <p role="status" className="zone-note">{notice}</p>}
       <div className="place-list">
         {onlySaved
           ? favoriteZones.map(({ place, entry, status }) => {
