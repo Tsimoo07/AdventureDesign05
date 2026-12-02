@@ -71,6 +71,7 @@ export async function readHall2Observation() {
   const serving = servingCount / SCAN_WINDOWS;
   return {
     windowStart,
+    thresholds: { moderate, busy },
     averageCount: (diningCount + servingCount) / SCAN_WINDOWS,
     level: level(Math.max(dining, serving)),
     dining: { averageCount: dining, level: level(dining) },

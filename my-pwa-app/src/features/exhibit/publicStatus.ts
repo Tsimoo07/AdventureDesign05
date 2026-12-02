@@ -20,13 +20,15 @@ type Reading = {label: Label; at: number; votes?: Record<Label, number>};
 
 export function personalLabel(reading: Reading, sensitivity: number): Label {
   const {label, votes} = reading;
-  if (!votes || sensitivity === 50) return label;
+  if (sensitivity === 50) return label;
   const adjacent = orderedLabels[orderedLabels.indexOf(label) + Math.sign(sensitivity - 50)];
-  if (!adjacent || !votes[adjacent]) return label;
-  const total = orderedLabels.reduce((sum, key) => sum + votes[key], 0);
-  // At either endpoint, a neighboring class can trail by up to 25% of all votes.
-  const margin = total * Math.abs(sensitivity - 50) / 200;
-  return votes[label] - votes[adjacent] <= margin ? adjacent : label;
+  if (!adjacent) return label;
+
+  // A unanimous result needs the full 25-point preference shift.
+  // Older snapshots with only a label are treated like unanimous votes.
+  const total = orderedLabels.reduce((sum, key) => sum + (votes?.[key] ?? 0), 0);
+  const lead = total > 0 ? ((votes?.[label] ?? 0) - (votes?.[adjacent] ?? 0)) / total : 1;
+  return Math.abs(sensitivity - 50) / 25 >= lead ? adjacent : label;
 }
 
 type PublicZone = {hall:number;space:string;delayed:boolean;latest?:Reading | null};

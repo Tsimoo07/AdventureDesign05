@@ -88,7 +88,7 @@ export function CongestionSlider({saved, save, error}: {
     lift();
   }
   return <div className="congestion-adjust">
-    <strong>{sensitivityLabel(value)}</strong>
+    <strong>{sensitivityLabel(value)} · {value}</strong>
     <p>민감하게 설정할수록 식사 공간을 더 일찍 ‘혼잡’으로 표시해요.</p>
     <div className="jelly-rail" ref={rail} role="slider" tabIndex={0}
       aria-label="혼잡도 민감도" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={sensitivityLabel(value) + " " + value}
@@ -130,7 +130,7 @@ export function CongestionSlider({saved, save, error}: {
     <button type="button" disabled={value === 50} onClick={() => settle(50, 420, 34)}>기본값으로 복원</button>
     <details className="congestion-guide">
       <summary>혼잡도는 어떻게 정하나요?</summary>
-      <p>1·2학생회관 지도에서는 k-NN 이웃들의 표가 인접한 두 단계로 갈릴 때 내 기준을 적용해요. 기본값과 만장일치 결과는 서버 판정을 유지해요. 회관 배지는 최근 수신된 공간의 등급을 같은 비중으로 평균해요.</p>
+      <p>기본값 50에서는 관제 패널과 같은 판정을 보여줘요. 표 차이가 작으면 조금만 조정해도 달라지고, 25 이하 또는 75 이상이면 만장일치여도 선택한 방향으로 최대 한 단계 조정해요. 회관 배지는 최근 수신된 공간의 등급을 같은 비중으로 평균해요.</p>
       <p>점수 기반 화면의 전체 혼잡도는 측정된 구역 점수(0~100)의 평균이에요. 준비 중인 구역은 제외해요.</p>
       <p>기본 기준은 50점 미만이면 원활, 50점 이상 80점 미만이면 보통, 80점 이상이면 혼잡이에요. 점수는 좌석 점유율이나 대기시간과는 달라요.</p>
       <p>개별 구역은 서버가 판정한 단계가 있으면 그 단계를 우선해요.</p>

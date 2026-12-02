@@ -7,7 +7,7 @@ import { useCallback, useEffect } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { IconChevronLeft, IconRefresh, IconStar } from "@tabler/icons-react";
 import { fetchCategory, fetchHall2Observation, isDemo } from "../features/status/api";
-import { applyHall2Observation, isHall2SensorZone } from "../features/status/hall2";
+import { personalHall2Observation, applyHall2Observation, isHall2SensorZone } from "../features/status/hall2";
 import { isEvaluation } from "../evaluation";
 import { useFetch } from "../features/status/useFetch";
 import { FloorPlan } from "../components/FloorPlan";
@@ -57,7 +57,7 @@ export default function CategoryPage() {
     [showLive],
   );
   const { data: liveData, loading: liveLoading, error: liveError, refetch: refetchLive } = useFetch(liveFetcher);
-  const live = showLive && !liveError ? liveData : null;
+  const live = personalHall2Observation(showLive && !liveError ? liveData ?? null : null, sensitivity);
 const thresholds = savedCongestionThresholds();
 const baseItems = showLive
   ? applyHall2Observation(data?.items ?? [], live)
@@ -72,14 +72,16 @@ const summary = showLive
   ? live?.level ?? null
   : congestionSummary(items, thresholds);
   useEffect(() => {
-    if (isDemo && !showLive && !exhibit) return;
+    // Retry the exhibition API for supported halls even if it was offline on entry.
+    const exhibitHall = id === "1" || id === "2";
+    if (isDemo && !showLive && !exhibitHall) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      if (exhibit || !isDemo) refetch();
+      if (exhibitHall || !isDemo) refetch();
       if (showLive) refetchLive();
     }, exhibit ? 4000 : 15000);
     return () => window.clearInterval(timer);
-  }, [refetch, refetchLive, showLive, exhibit]);
+  }, [id, refetch, refetchLive, showLive, exhibit]);
   const [params, setParams] = useSearchParams();
   const selected = params.get("zone");
   function setSelected(zone: string | null) {

@@ -72,6 +72,27 @@ assert.equal(displayLevel(39, undefined, 50), "normal");
 assert.equal(displayLevel(39, undefined, 100), "warning");
 assert.equal(displayLevel(82, undefined, 0), "warning");
 assert.equal(displayLevel(45, "warning", 51), "warning");
+const { personalLabel, hallLabel } = await import("../src/features/exhibit/publicStatus.ts");
+const vote = { label: "보통", votes: { 여유: 0, 보통: 4, 혼잡: 1 } };
+assert.equal(personalLabel(vote, 50), "보통");
+assert.equal(personalLabel(vote, 100), "혼잡");
+const unanimous = { label: "보통", votes: { 여유: 0, 보통: 5, 혼잡: 0 } };
+const snapshot = { zones: [{ hall: 1, delayed: false, latest: unanimous }] };
+for (const [value, expected] of [[0, "여유"], [25, "여유"], [26, "보통"], [50, "보통"], [74, "보통"], [75, "혼잡"], [100, "혼잡"]]) {
+  assert.equal(personalLabel(unanimous, value), expected);
+  assert.equal(hallLabel(snapshot, "1", value), expected);
+  assert.equal(snapshot.zones[0].latest.label, "보통");
+}
+assert.equal(personalLabel({ label: "보통" }, 100), "혼잡");
+assert.equal(personalLabel({ label: "혼잡" }, 100), "혼잡");
+assert.equal(personalLabel({ label: "여유" }, 0), "여유");
+const { personalHall2Observation } = await import("../src/features/status/hall2.ts");
+const sensor = { thresholds: { moderate: 500, busy: 1000 }, level: "warning",
+  dining: { averageCount: 400, level: "normal" }, serving: { averageCount: 750, level: "warning" } };
+assert.equal(personalHall2Observation(sensor, 50), sensor);
+assert.equal(personalHall2Observation(sensor, 100).dining.level, "warning");
+assert.equal(personalHall2Observation(sensor, 100).level, "danger");
+assert.equal(personalHall2Observation(null, 100), null);
 assert.equal(zoneLabels.warning, "보통");
 assert.equal(new Set(floorZones.map((z) => z.id)).size, 10);
 assert.equal(

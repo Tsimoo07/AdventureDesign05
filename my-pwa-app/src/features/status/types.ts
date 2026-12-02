@@ -7,6 +7,7 @@ export interface Hall2ZoneGroup {
 
 export interface Hall2Observation extends Hall2ZoneGroup {
   windowStart: string;
+  thresholds?: { moderate: number; busy: number };
   dining: Hall2ZoneGroup;
   serving: Hall2ZoneGroup;
 }

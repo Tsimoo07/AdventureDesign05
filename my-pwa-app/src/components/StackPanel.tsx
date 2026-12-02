@@ -335,7 +335,14 @@ export function StackPanel({ pages, root, initialPage, className }: StackPanelPr
     const to = row.to;
     openers.current.push(row.id);
     flushSync(() => setStack((s) => [...s, to]));
-    animate(x, 0, reduced ? { duration: 0 } : PUSH).then(() => setBusy(false));
+    animate(x, 0, reduced ? { duration: 0 } : PUSH).then(() => {
+      setBusy(false);
+      const slider = panelRef.current?.querySelector<HTMLElement>('.stack-top [role="slider"]');
+      const dock = document.querySelector(".bottom-nav");
+      if (slider && dock && slider.getBoundingClientRect().bottom > dock.getBoundingClientRect().top) {
+        slider.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+    });
     backRef.current?.focus({ preventScroll: true });
   };
 

@@ -21,12 +21,14 @@ export async function fetchHall2Observation(signal: AbortSignal): Promise<Hall2O
   if (!response.ok) throw new Error("센서 데이터를 불러오지 못했습니다.");
   const { observation } = await response.json();
   if (observation === null) return null;
-  const { windowStart, dining, serving } = observation ?? {};
+  const { windowStart, dining, serving, thresholds: limits } = observation ?? {};
   if (typeof windowStart !== "string" || !Number.isFinite(Date.parse(windowStart)) ||
       !isHall2ZoneGroup(dining) || !isHall2ZoneGroup(serving) || !isHall2ZoneGroup(observation)) {
     throw new Error("잘못된 센서 데이터입니다.");
   }
-  return { windowStart, dining, serving, averageCount: observation.averageCount, level: observation.level };
+  const thresholds = limits && Number.isFinite(limits.moderate) && limits.moderate > 0 &&
+    Number.isFinite(limits.busy) && limits.busy > limits.moderate ? limits : undefined;
+  return { windowStart, dining, serving, thresholds, averageCount: observation.averageCount, level: observation.level };
 }
 
 async function request(path: string, signal?: AbortSignal, missing?: Category): Promise<unknown> {
